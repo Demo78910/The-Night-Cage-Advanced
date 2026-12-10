@@ -1,6 +1,6 @@
 'use strict';
 const E=window.NightCageEngine, C=['🟡','🟣','🔴','🔵'], N=['เหลือง','ม่วง','แดง','ฟ้า'];
-let state,selected=14,undos=[];try{undos=JSON.parse(localStorage.getItem('tnc-original-undo'))||[]}catch(e){undos=[]}
+let state,selected=14,selectedRotation=0,undos=[];try{undos=JSON.parse(localStorage.getItem('tnc-original-undo'))||[]}catch(e){undos=[]}
 try{state=JSON.parse(localStorage.getItem('tnc-original-v3'))||E.fresh()}catch(e){state=E.fresh()}
 if(!state||state.version!==3||!Array.isArray(state.board)||state.board.length!==36)state=E.fresh();
 function save(){localStorage.setItem('tnc-original-v3',JSON.stringify(state));localStorage.setItem('tnc-original-undo',JSON.stringify(undos.slice(-30)))}
@@ -18,7 +18,7 @@ function tileSvg(t){
 }
 function legal(){
  const who=current();
- if(state.phase==='setup')return state.board.map((t,i)=>!t?i:null).filter(i=>i!==null);
+ if(state.phase==='setup')return state.board.map((t,i)=>!t&&!E.isIlluminatedSpace(state,i)?i:null).filter(i=>i!==null);
  if(state.phase==='flicker')return state.board.map((t,i)=>t?i:null).filter(i=>i!==null);
  if(state.pendingScramble)return E.scrambleOptions(state);
  if(state.pendingReplacement)return state.pendingReplacement.candidates;
@@ -35,7 +35,7 @@ function startOriginalGame(){
 function apply(){
  if(state.gameStatus){say('เกมจบแล้ว · เริ่มเกมใหม่เพื่อเล่นอีกครั้ง');return}
  snap();let r=null;
- if(state.phase==='setup')r=E.startAt(state,selected,Math.random,askBlock);
+ if(state.phase==='setup')r=E.startAt(state,selected,Math.random,askBlock,selectedRotation);selectedRotation=0;
  else if(state.pendingScramble)r=E.scramble(state,selected,Math.random,askBlock);
  else if(state.pendingReplacement)r=E.replaceWithWax(state,selected,Math.random,askBlock);
  else if(state.pendingFall&&state.pendingFall.prisoner===current()&&state.pendingFall.axis!==null)r=E.land(state,selected,Math.random,askBlock);
@@ -65,7 +65,7 @@ function adjust(){say('คลังไทล์ถูกล็อกตาม St
 function chooseDraw(){say('ระบบจั่วอัตโนมัติเมื่อเปิด Pathway')}
 function drawNextTile(){say('ระบบจั่วไทล์อัตโนมัติ ไม่ต้องจั่วเอง')}
 function choose(){render()}
-function rotate(){say('ระบบวางไทล์และหมุนให้เชื่อม Pathway อัตโนมัติ')}
+function rotate(){selectedRotation=(selectedRotation+1)%4;say('หมุน Start Tile เป็น '+(selectedRotation*90)+'°');render()}
 function setMode(){render()}
 function switchGameMode(){say('Original Standard เป็นโหมดหลัก · Advanced ปิดไว้เพื่อไม่ให้กติกาปะปน')}
 function previewAttack(){const t=state.board[selected];document.getElementById('attackInfo').textContent=t?.type==='wax'?'แนวโจมตี: '+Array.from(E.monsterRays(state,selected)).map(E.label).join(', '):'เลือกช่อง Wax Eater ก่อน'}
@@ -91,7 +91,7 @@ function render(){
  document.getElementById('drawCount').textContent=state.drawPile.length;document.getElementById('discardCount').textContent=state.discardPile.length;
  document.getElementById('drawnTileNotice').textContent=state.phase==='setup'?'วาง Start Tile ตามลำดับ':state.finalFlickers?'Final Flickers · ไม่มีการจั่วใหม่':'ระบบจั่วอัตโนมัติ';
  document.getElementById('tilePicker').style.display='none';document.getElementById('tileControls').style.display='none';document.getElementById('tabPlace').style.display='none';document.getElementById('tabRemove').style.display='none';document.getElementById('tabMove').className='active';
- document.getElementById('simpleGuide').textContent=state.phase==='setup'?'แตะช่องว่างเพื่อเลือก Start Tile':state.pendingFall?'Pit Jump / LAND':state.phase==='flicker'?'เลือก Tile ที่ต้องทิ้ง 1 แผ่น':state.pendingScramble?'เลือกช่อง SCRAMBLE':'แตะช่องที่ไฮไลต์เพื่อเลือก MOVE';
+ document.getElementById('simpleGuide').textContent=state.phase==='setup'?'แตะช่องว่างเพื่อเลือก Start Tile · หมุน '+(selectedRotation*90)+'°':state.pendingFall?'Pit Jump / LAND':state.phase==='flicker'?'เลือก Tile ที่ต้องทิ้ง 1 แผ่น':state.pendingScramble?'เลือกช่อง SCRAMBLE':'แตะช่องที่ไฮไลต์เพื่อเลือก MOVE';
  document.getElementById('mainConfirm').textContent=state.phase==='setup'?'✓ วาง Start Tile':state.pendingFall&&state.pendingFall.prisoner===current()?'✓ LAND':state.pendingScramble?'✓ SCRAMBLE':state.pendingReplacement?'✓ แทนที่ Wax Eater':state.phase==='flicker'?'✓ ทิ้ง Tile':'✓ MOVE';
  document.getElementById('mainConfirm').disabled=!!state.gameStatus;
  document.getElementById('phaseControls').style.display=state.gameStatus?'none':'block';
