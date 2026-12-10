@@ -18,7 +18,7 @@ function tileSvg(t){
 }
 function legal(){
  const who=current();
- if(state.phase==='setup')return state.board.map((t,i)=>!t&&!E.isIlluminatedSpace(state,i)?i:null).filter(i=>i!==null);
+ if(state.phase==='setup')return state.board.map((t,i)=>!t?i:null).filter(i=>i!==null);
  if(state.phase==='flicker')return state.board.map((t,i)=>t?i:null).filter(i=>i!==null);
  if(state.pendingScramble)return E.scrambleOptions(state);
  if(state.pendingReplacement)return state.pendingReplacement.candidates;
@@ -30,7 +30,7 @@ function pick(i){selected=i;render()}
 function startOriginalGame(){
  if(state.sessionStarted&&!confirm('เริ่มเกมใหม่และแทนที่เกมปัจจุบัน?'))return;selectedRotation=0;
  const n=state.controllers||1,owners=state.owners||[0,1,2,3],names=state.playerNames||['Player 1'];
- snap();state=E.fresh();state.sessionStarted=true;state.controllers=n;state.owners=owners;state.playerNames=names;selected=14;save();render();
+ snap();state=E.fresh(Math.random,n);state.sessionStarted=true;state.controllers=n;state.owners=owners;state.playerNames=names;selected=14;save();render();
 }
 function apply(){
  if(state.gameStatus){say('เกมจบแล้ว · เริ่มเกมใหม่เพื่อเล่นอีกครั้ง');return}
@@ -100,7 +100,7 @@ function render(){
  document.getElementById('stats').innerHTML=state.players.map((p,i)=>'<div class="stat"><b>'+C[i]+' '+N[i]+'</b><br>'+(p===null?'กำลังตก / ยังไม่เริ่ม':E.label(p))+' · '+(state.lights[i]?'🕯 Lit':'🌑 Lights Out')+'<br>'+(state.keys[i]?'🔑 มี Key':'ไม่มี Key')+' · Nerve '+state.nerve[i]+'</div>').join('');
  document.getElementById('history').innerHTML=state.log.slice(0,14).map(x=>'<div style="padding:5px 0;border-bottom:1px solid #374151;font-size:12px">'+x+'</div>').join('');
  document.getElementById('controllerCount').value=state.controllers||1;
- document.getElementById('controllerSetup').innerHTML=state.owners.map((v,i)=>'<div class="row" style="margin:5px 0"><span>'+N[i]+'</span><select onchange="assignOwner('+i+',this.value)">'+state.playerNames.map((n,j)=>'<option value="'+j+'" '+(v===j?'selected':'')+'>'+n+'</option>').join('')+'</select></div>').join('');
+ document.getElementById('controllerSetup').innerHTML=state.owners.map((v,i)=>'<div class="row" style="margin:5px 0"><span>'+N[i]+'</span><select onchange="assignOwner('+i+',this.value)">'+state.playerNames.map((n,j)=>'<option value="'+j+'" '+(v===j?'selected':'')+'>'+n+'</option>').join('')+'</select></div>').join('')+(state.controllers===3?'<small>Prisoner 4 ใช้ Shared Marker · ผู้ควบคุมจะหมุนตามเข็มนาฬิกาหลังจบเทิร์นที่ 4</small>':'');
  const counts={};state.drawPile.concat(state.discardPile,state.board.filter(Boolean)).forEach(t=>counts[t.type]=(counts[t.type]||0)+1);
  document.getElementById('inventory').innerHTML=['key','wax','gate','straight','tee','cross'].map(k=>'<div class="row"><span>'+({key:'Key',wax:'Wax Eater',gate:'Gate',straight:'Straight',tee:'T',cross:'Four-way'})[k]+'</span><b>'+(counts[k]||0)+'</b></div>').join('');
  document.getElementById('light').checked=state.lights[current()];
