@@ -244,7 +244,7 @@ function endTurn(s,rng,askBlock){
  if(s.gameStatus)return {ok:false,error:'เกมจบแล้ว'};
  if(s.phase==='setup')return {ok:false,error:'ยังตั้งต้นไม่ครบ 4 Prisoners'};
  if(s.pendingScramble)return {ok:false,error:'ต้อง SCRAMBLE หลังถูก Wax Eater โจมตี'};
- const fallingNow=(s.pendingFalls||[s.pendingFall].filter(Boolean)).find(x=>x.prisoner===current(s));if(fallingNow&&(s.turnSerial||0)>=(fallingNow.readyTurnSerial||0))return {ok:false,error:'Prisoner ที่กำลัง FALL ต้อง LAND ก่อน'};
+ const fallingNow=(s.pendingFalls||[s.pendingFall].filter(Boolean)).find(x=>x.prisoner===current(s));if(fallingNow&&fallingNow.axis===null)return {ok:false,error:'ต้องเลือกแนวแถวหรือคอลัมน์สำหรับ Pit Jump ก่อนจบเทิร์น'};if(fallingNow&&(s.turnSerial||0)>=(fallingNow.readyTurnSerial||0))return {ok:false,error:'Prisoner ที่กำลัง FALL ต้อง LAND ก่อน'};
  if(s.pendingReplacement)return {ok:false,error:'ต้องเลือกแผ่นเพื่อแทนที่ด้วย Wax Eater ก่อน'};if(s.pendingCollapse)return {ok:false,error:'ต้องแก้ขั้นตอน COLLAPSE / FALL ก่อนจบเทิร์น'};
  if(s.finalFlickersPending)return {ok:false,error:'ต้องเลือก Tile ที่จะทิ้งใน Final Flickers ก่อน'};
  if(!s.turnAction)return {ok:false,error:'ต้องเลือก MOVE หรือ STAY ก่อนจบเทิร์น'};
@@ -252,7 +252,7 @@ function endTurn(s,rng,askBlock){
  const who=current(s);
  settleRelight(s,askBlock);
  if(s.finalFlickers&&s.drawPile.length===0&&!s._sustained&&!s.flickerDoneThisTurn){
-  s.finalFlickersPending=true;s.phase='flicker';note(s,'FINAL FLICKERS · เลือก Tile ที่มีแสง 1 แผ่นเพื่อทิ้ง');return {ok:true,flicker:true};
+  s.finalFlickersPending=true;s.phase='flicker';note(s,'FINAL FLICKERS · เลือก Tile ใดก็ได้บนกระดาน 1 แผ่นเพื่อทิ้ง');return {ok:true,flicker:true};
  }
  s._sustained=false;s.flickerDoneThisTurn=false;const finished=who;s.turnSerial=(s.turnSerial||0)+1;s.turn=(s.turn+1)%4;if(finished===3&&s.controllers===3)s.owners[3]=((s.owners[3]||0)+1)%3;s.pendingFall=(s.pendingFalls||[]).find(x=>x.prisoner===current(s))||null;s.turnAction=null;s.extraMoves=0;s.moveAgainArmed=false;s.phase='play';note(s,'เริ่มเทิร์น '+LABELS[current(s)]);
  checkEnd(s);return {ok:true};
