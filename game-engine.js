@@ -4,7 +4,7 @@
 (function(root){
 'use strict';
 const SIZE=6, N=36, DIRS=[0,1,2,3], DR=[-1,0,1,0], DC=[0,1,0,-1];
-const MASKS={start:[0,1,2,3],straight:[0,2],tee:[0,1,3],cross:[0,1,2,3],gate:[0,1,2,3],key:[0],wax:[0,1,2,3],pit:[0,1,2,3]};
+const MASKS={start:[0,1],straight:[0,2],tee:[0,1,3],cross:[0,1,2,3],gate:[0,1,2,3],key:[0],wax:[0,1,2,3],pit:[0,1,2,3]};
 const CRUMBLING=new Set(['start','straight','key']);
 const LABELS=['เหลือง','ม่วง','แดง','ฟ้า'];
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -17,7 +17,7 @@ function shuffle(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(
 function deck(rng){
  let all=[],id=1;
  function add(type,n,crumbCount){for(let i=0;i<n;i++)all.push(makeTile(type,'T'+String(id++).padStart(3,'0'),i<(crumbCount||0)))}
- add('key',6,6);add('wax',12,0);add('gate',4,0);add('straight',8,8);add('tee',26,2);add('cross',10,0);
+ add('key',6,6);add('wax',12,0);add('gate',4,0);add('straight',10,10);add('tee',30,0);add('cross',12,0);
  shuffle(all,rng);
  const opening=[];let take=(type,n)=>{for(let i=0;i<n;i++){const k=all.findIndex(t=>t.type===type&&(type!=='tee'||!t.crumbling));if(k<0)throw Error('Opening tile shortage: '+type);opening.push(all.splice(k,1)[0])}};
  take('tee',4);take('cross',2);take('straight',2);shuffle(opening,rng);
@@ -80,12 +80,13 @@ function fillOpen(s,who,rng,askBlock){
  if(s.drawPile.length===0)s.finalFlickers=true;
  return placed;
 }
-function startAt(s,index,rng,askBlock){
+function isIlluminatedSpace(s,index){for(let p=0;p<4;p++){const at=s.players[p];if(at==null||!s.lights[p]||!s.board[at])continue;if(exits(s.board[at]).some(d=>step(at,d)===index))return true}return false}
+function startAt(s,index,rng,askBlock,rotation){
  s.sessionStarted=true;
  if(s.phase!=='setup')return {ok:false,error:'ไม่อยู่ในขั้นตอนตั้งต้น'};
  const who=s.setupIndex;
- if(index<0||index>=N||s.board[index]||occupied(s,index,-1))return {ok:false,error:'ตำแหน่งเริ่มต้นต้องเป็นช่องว่าง'};
- s.board[index]=makeTile('start','S'+(who+1),true);s.players[who]=index;s.setupPlaced++;
+ if(index<0||index>=N||s.board[index]||occupied(s,index,-1)||isIlluminatedSpace(s,index))return {ok:false,error:'ตำแหน่งเริ่มต้นต้องเป็นช่องว่างที่ยังไม่มีแสง'};
+ s.board[index]=makeTile('start','S'+(who+1),true);s.board[index].rot=((rotation||0)%4+4)%4;s.players[who]=index;s.setupPlaced++;
  note(s,LABELS[who]+' วาง Start Tile ที่ '+label(index));
  fillOpen(s,who,rng,askBlock||null);discardDarkness(s,'หลังตั้งต้น');settleRelight(s,askBlock||null);
  s.setupIndex++;
@@ -157,7 +158,7 @@ function chooseFallAxis(s,axis){
 function landingSpaces(s){
  if(!s.pendingFall||s.pendingFall.prisoner!==current(s)||s.pendingFall.axis==null)return [];
  const f=s.pendingFall,empty=[],existing=[];
- for(let k=0;k<6;k++){const i=f.axis==='row'?f.line*6+k:k*6+f.line;if(!s.board[i]&&!occupied(s,i,-1))empty.push(i);else if(s.board[i]&&(!occupied(s,i,-1)||s.board[i].type==='gate'))existing.push(i)}
+ for(let k=0;k<6;k++){const i=f.axis==='row'?f.line*6+k:k*6+f.line;if(!s.board[i]&&!occupied(s,i,-1)&&!isIlluminatedSpace(s,i))empty.push(i);else if(s.board[i]&&(!occupied(s,i,-1)||s.board[i].type==='gate'))existing.push(i)}
  return empty.length?empty:existing;
 }
 function land(s,index,rng,askBlock){
@@ -259,6 +260,6 @@ function removeForFlicker(s,index){
 }
 function sustain(s){const r=spendNerve(s,'sustain');if(r.ok){s._sustained=true;s.flickerDoneThisTurn=true;s.finalFlickersPending=false;s.phase='play'}return r}
 function undoSnapshot(s){return clone(s)}
-const api={SIZE,N,DIRS,MASKS,CRUMBLING,LABELS,clone,exits,step,label,connected,fresh,makeTile,litSet,darkTiles,openDirections,orientations,autoOrient,fillOpen,startAt,monsterRays,attack,triggerForMove,checkEnd,fall,chooseFallAxis,landingSpaces,land,connectedMoves,legalEmptyMoves,move,stay,passKey,spendNerve,endTurn,removeForFlicker,sustain,discardDarkness,removeTile,draw,scramble,scrambleOptions,relightAdjacent,settleRelight,replaceWithWax};
+const api={SIZE,N,DIRS,MASKS,CRUMBLING,LABELS,clone,exits,step,label,connected,fresh,makeTile,litSet,darkTiles,openDirections,orientations,autoOrient,fillOpen,startAt,monsterRays,attack,triggerForMove,checkEnd,fall,chooseFallAxis,landingSpaces,land,connectedMoves,legalEmptyMoves,move,stay,passKey,spendNerve,endTurn,removeForFlicker,sustain,discardDarkness,removeTile,draw,scramble,scrambleOptions,relightAdjacent,settleRelight,replaceWithWax,isIlluminatedSpace};
 root.NightCageEngine=api;
 })(typeof window!=='undefined'?window:globalThis);
