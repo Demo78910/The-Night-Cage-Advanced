@@ -35,9 +35,9 @@ test('Game Master UI boots, starts a session and completes all four Start Tile p
  const document={getElementById(id){if(!elements.has(id))elements.set(id,makeElement());return elements.get(id)},createElement(){return makeElement()}};
  const store=new Map(),localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))};
  const fakeMath=Object.create(Math);fakeMath.random=()=>0.31;
- const build=()=>new Function('window','document','localStorage','confirm','alert','Math',source+';return {startOriginalGame,pick,apply,rotate,undo,getState:()=>state,getSelected:()=>selected};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
- let app=build();app.startOriginalGame();app.pick(0);app.rotate();app.apply();
- for(const p of [9,27,18]){app.pick(p);app.apply()}
+ const build=()=>new Function('window','document','localStorage','confirm','alert','Math',source+';return {startOriginalGame,pick,apply,rotate,undo,chooseDraw,getState:()=>state,getSelected:()=>selected};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
+ let app=build();app.startOriginalGame();const resolveDraws=()=>{let guard=0;while(app.getState().pendingManualDraw&&guard++<20){document.getElementById('manualDrawType').value='tee';app.chooseDraw()}};app.pick(0);app.rotate();app.apply();resolveDraws();
+ for(const p of [9,27,18]){app.pick(p);app.apply();resolveDraws()}
  const s=app.getState();
  assert.equal(s.phase,'play');assert.equal(s.sessionStarted,true);assert.equal(s.players.every(p=>p!==null),true);assert.equal(s.players.length,4);assert.equal(s.board[0].rot,1);
  assert.ok(localStorage.getItem('tnc-original-v3'));
@@ -99,3 +99,5 @@ test('A Lights Out Prisoner may STAY by spending one Nerve',()=>{
  assert.equal(E.stay(s,seeded(),()=>false).ok,true);
  assert.equal(s.nerve[0],0);assert.equal(s.turnAction,'stay');
 });
+test('Manual draw selection takes the requested tile type from the remaining deck',()=>{const s=E.fresh(seeded(41));const before=s.drawPile.length;const wanted=s.drawPile.find(t=>t.type==='wax');assert.ok(wanted);assert.equal(E.setManualDrawType(s,'wax').ok,true);const drawn=E.draw(s);assert.equal(drawn.type,'wax');assert.equal(s.drawPile.length,before-1);assert.equal(s.manualDrawType,null);assert.equal(E.setManualDrawType(s,'gate').ok,true);assert.equal(s.manualDrawType,'gate')});
+test('Manual draw pauses path placement until the physical tile type is chosen',()=>{const s=E.fresh(seeded(41));const result=E.startAt(s,14,seeded(42),null,0);assert.equal(result.ok,true);assert.ok(s.pendingManualDraw);const pending=s.pendingManualDraw;const type=s.drawPile.find(t=>['key','wax','gate','straight','tee','cross'].includes(t.type)).type;const resolved=E.resolveManualDraw(s,type,seeded(43),null);assert.equal(resolved.ok,true);assert.equal(s.board[pending.index].type,type);});
