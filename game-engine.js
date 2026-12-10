@@ -136,6 +136,7 @@ function checkEnd(s){
  if(remainingKeys<needed){s.gameStatus='defeat';s.gameReason='Key ที่เหลือไม่พอสำหรับ Prisoner ที่ยังไม่มี Key';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
  
  if(s.finalFlickers&&s.drawPile.length===0){
+  const currentFall=(s.pendingFalls||[]).find(f=>f.prisoner===current(s));if(currentFall&&(currentFall.readyTurnSerial||0)<=(s.turnSerial||0)&&landingSpaces(s).length===0){s.gameStatus='defeat';s.gameReason='ไม่มีช่องว่างที่ยังไม่มีแสงให้ LAND ในแนว Pit Jump';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
   const gatesOnBoard=s.board.map((t,i)=>t?.type==='gate'?i:null).filter(i=>i!==null);
   if((s.pendingFalls||[]).length&&s.drawPile.length===0){s.gameStatus='defeat';s.gameReason='Prisoner ตกอยู่ในความมืดและไม่มี Tile สำหรับ LAND';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
   if(s.players.some(p=>p==null)){s.gameStatus='defeat';s.gameReason='Prisoner หายไปในความมืด';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
@@ -158,13 +159,13 @@ function chooseFallAxis(s,axis){
 function landingSpaces(s){
  if(!s.pendingFall||s.pendingFall.prisoner!==current(s)||s.pendingFall.axis==null)return [];
  const f=s.pendingFall,empty=[],existing=[];
- for(let k=0;k<6;k++){const i=f.axis==='row'?f.line*6+k:k*6+f.line;if(!s.board[i]&&!occupied(s,i,-1)&&!isIlluminatedSpace(s,i))empty.push(i);else if(s.board[i]&&(!occupied(s,i,-1)||s.board[i].type==='gate'))existing.push(i)}
- return empty.length?empty:existing;
+ for(let k=0;k<6;k++){const i=f.axis==='row'?f.line*6+k:k*6+f.line;if(!s.board[i]&&!occupied(s,i,-1)&&!isIlluminatedSpace(s,i))empty.push(i)}
+ return empty;
 }
 function land(s,index,rng,askBlock){
  if(!Array.isArray(s.pendingFalls))s.pendingFalls=s.pendingFall?[s.pendingFall]:[];const f=s.pendingFalls.find(x=>x.prisoner===current(s));if(!f||(s.turnSerial||0)<(f.readyTurnSerial||0))return {ok:false,error:'ยังไม่ถึงเทิร์น LAND ของ Prisoner นี้'};s.pendingFall=f;
  if(!landingSpaces(s).includes(index))return {ok:false,error:'ต้องเลือกช่องว่างในแถว/คอลัมน์ที่เลือก'};
- const who=f.prisoner;if(!s.drawPile.length){s.gameStatus='defeat';s.gameReason='Prisoner ตก Pit แต่ไม่มีแผ่นเหลือให้ LAND';note(s,'DEFEAT · '+s.gameReason);return {ok:false,error:'Draw Stack หมด · DEFEAT'}}
+ const who=f.prisoner;if(!s.drawPile.length){s.gameStatus='defeat';s.gameReason='Prisoner ตก Pit แต่ไม่มีแผ่นเหลือให้ LAND';note(s,'DEFEAT · '+s.gameReason);return {ok:false,error:'Draw Stack หมด · DEFEAT'}}if(!landingSpaces(s).includes(index)){if(!landingSpaces(s).length){s.gameStatus='defeat';s.gameReason='ไม่มีช่องว่างที่ยังไม่มีแสงให้ LAND ในแนว Pit Jump';note(s,'DEFEAT · '+s.gameReason)}return {ok:false,error:'ต้องเลือกช่องว่างที่ยังไม่มีแสงในแถวหรือคอลัมน์ที่เลือก'}}
  let t=s.board[index];if(!t){t=draw(s);const rot=autoOrient(t.type,0,rng||Math.random);t.rot=rot===null?0:rot;s.board[index]=t}else{note(s,'ไม่มีช่องว่าง · LAND บน Tile เดิมที่ '+label(index))}s.players[who]=index;s.pendingFalls=s.pendingFalls.filter(x=>x.prisoner!==who);s.pendingFall=s.pendingFalls.find(x=>x.prisoner===current(s))||null;s.phase='play';
  note(s,LABELS[who]+' LAND ที่ '+label(index)+' ด้วย '+t.type);
  if(t.type==='key'&&!s.keys[who]){s.keys[who]=true;t.keyCollected=true;note(s,LABELS[who]+' เก็บ Key')}
