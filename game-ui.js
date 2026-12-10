@@ -40,7 +40,7 @@ function apply(){
  else if(state.pendingReplacement)r=E.replaceWithWax(state,selected,Math.random,askBlock);
  else if(state.pendingFall&&state.pendingFall.prisoner===current()&&state.pendingFall.axis!==null)r=E.land(state,selected,Math.random,askBlock);
  else if(state.phase==='flicker')r=E.removeForFlicker(state,selected);
- else if(state.phase==='play'){const wax=state.board[selected]?.type==='wax';if(wax&&!confirm('CHARGE เข้า Wax Eater ใช้ Nerve 1 และรับการโจมตีทันที ยืนยันหรือไม่?')){undos.pop();return}r=E.move(state,selected,Math.random,askBlock,wax)}
+ else if(state.phase==='play'){const charge=state.board[selected]?.type==='wax'&&state.lights[who];if(charge&&!confirm('CHARGE เข้า Wax Eater ใช้ Nerve 1 และรับการโจมตีทันที ยืนยันหรือไม่?')){undos.pop();return}r=E.move(state,selected,Math.random,askBlock,charge)}
  if(r&&!r.ok){undos.pop();say('⚠ '+r.error)}else say(state.log[0]||'ดำเนินการแล้ว');
  save();render();
 }
