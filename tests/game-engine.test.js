@@ -88,3 +88,14 @@ test('STAY on a Crumbling Tile resolves Wax replacement before collapsing and fa
  assert.equal(E.replaceWithWax(s,8,seeded(),()=>false).ok,true);
  assert.equal(s.board[8],null);assert.equal(s.discardPile.some(t=>t.type==='wax'),true);assert.equal(s.players[0],null);assert.equal(s.pendingFalls.length,1);
 });
+
+test('A Lights Out Prisoner with no legal move and no Nerve loses at the start of their turn',()=>{
+ const s=playState();s.board[7]=tile('cross','S');s.players[0]=7;s.lights[0]=false;s.nerve[0]=0;s.drawPile=[];
+ assert.equal(E.checkEnd(s),'defeat');
+});
+test('A Lights Out Prisoner may STAY by spending one Nerve',()=>{
+ const s=playState();s.board[7]=tile('cross','S');s.players[0]=7;s.lights[0]=false;s.nerve[0]=1;s.drawPile=[tile('tee','D'),...s.drawPile];
+ assert.equal(E.spendNerve(s,'stay-lights-out').ok,true);
+ assert.equal(E.stay(s,seeded(),()=>false).ok,true);
+ assert.equal(s.nerve[0],0);assert.equal(s.turnAction,'stay');
+});
