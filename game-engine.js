@@ -163,9 +163,8 @@ function land(s,index,rng,askBlock){
  let t=s.board[index];if(!t){t=draw(s);const rot=autoOrient(t.type,0,rng||Math.random);t.rot=rot===null?0:rot;s.board[index]=t}else{note(s,'ไม่มีช่องว่าง · LAND บน Tile เดิมที่ '+label(index))}s.players[who]=index;s.pendingFalls=s.pendingFalls.filter(x=>x.prisoner!==who);s.pendingFall=s.pendingFalls.find(x=>x.prisoner===current(s))||null;s.phase='play';
  note(s,LABELS[who]+' LAND ที่ '+label(index)+' ด้วย '+t.type);
  if(t.type==='key'&&!s.keys[who]){s.keys[who]=true;t.keyCollected=true;note(s,LABELS[who]+' เก็บ Key')}
- if(t.type==='pit'){fall(s,who,index);discardDarkness(s,'LAND ลง Pit');return {ok:true,falling:true}}
+ if(t.type==='pit'){s.turnAction='fall';fall(s,who,index);discardDarkness(s,'LAND ลง Pit');return {ok:true,falling:true}}
  if(t.type==='wax'){triggerForMove(s,who,index,rng,askBlock);s.board[index]=makeTile('pit',t.id,false);s.pendingScramble={prisoner:who,from:index};s.phase='scramble';note(s,'LAND บน Wax Eater · โจมตีแล้ว ต้อง SCRAMBLE ไปยังช่องติดกัน')}
- else if(t.type==='pit'){s.turnAction='fall';fall(s,who,index);discardDarkness(s,'LAND ลง Pit');return {ok:true,falling:true}}
  else {fillOpen(s,who,rng,askBlock)}
  discardDarkness(s,'หลัง LAND');relightAdjacent(s,askBlock);checkEnd(s);return {ok:true};
 }
