@@ -1,6 +1,6 @@
 'use strict';
 const E=window.NightCageEngine, C=['🟡','🟣','🔴','🔵'], N=['เหลือง','ม่วง','แดง','ฟ้า'];
-let state,selected=14,undos=[];
+let state,selected=14,undos=[];try{undos=JSON.parse(localStorage.getItem('tnc-original-undo'))||[]}catch(e){undos=[]}
 try{state=JSON.parse(localStorage.getItem('tnc-original-v3'))||E.fresh()}catch(e){state=E.fresh()}
 if(!state||state.version!==3||!Array.isArray(state.board)||state.board.length!==36)state=E.fresh();
 function save(){localStorage.setItem('tnc-original-v3',JSON.stringify(state));localStorage.setItem('tnc-original-undo',JSON.stringify(undos.slice(-30)))}
@@ -27,14 +27,14 @@ function legal(){
 }
 function pick(i){selected=i;render()}
 function startOriginalGame(){
- if(state.phase!=='setup'&&state.sessionStarted&&!confirm('เริ่มเกมใหม่และแทนที่เกมปัจจุบัน?'))return;
+ if(state.sessionStarted&&!confirm('เริ่มเกมใหม่และแทนที่เกมปัจจุบัน?'))return;
  const n=state.controllers||1,owners=state.owners||[0,1,2,3],names=state.playerNames||['Player 1'];
  snap();state=E.fresh();state.sessionStarted=true;state.controllers=n;state.owners=owners;state.playerNames=names;selected=14;save();render();
 }
 function apply(){
  if(state.gameStatus){say('เกมจบแล้ว · เริ่มเกมใหม่เพื่อเล่นอีกครั้ง');return}
  snap();let r=null;
- if(state.phase==='setup')r=E.startAt(state,selected,Math.random);
+ if(state.phase==='setup')r=E.startAt(state,selected,Math.random,askBlock);
  else if(state.pendingScramble)r=E.scramble(state,selected,Math.random,askBlock);
  else if(state.pendingFall&&state.pendingFall.prisoner===current()&&state.pendingFall.axis!==null)r=E.land(state,selected,Math.random,askBlock);
  else if(state.phase==='flicker')r=E.removeForFlicker(state,selected);
@@ -45,7 +45,7 @@ function apply(){
 function stayTurn(){
  snap();const who=current();
  if(!state.lights[who]){if(!confirm('LIGHTS OUT: ใช้ Nerve 1 เพื่อ STAY หรือไม่?')){undos.pop();return}const a=E.spendNerve(state,'stay-lights-out');if(!a.ok){undos.pop();say(a.error);return}}
- const r=E.stay(state,Math.random);if(!r.ok){undos.pop();say(r.error)}else say('STAY เสร็จแล้ว · ตรวจ Pit / Darkness / Nerve');save();render();
+ const r=E.stay(state,Math.random,askBlock);if(!r.ok){undos.pop();say(r.error)}else say('STAY เสร็จแล้ว · ตรวจ Pit / Darkness / Nerve');save();render();
 }
 function nextTurn(){snap();const r=E.endTurn(state,Math.random,askBlock);if(!r.ok){undos.pop();say(r.error)}else say(r.flicker?'FINAL FLICKERS · เลือก Tile ที่มีแสง 1 แผ่น':'เริ่มเทิร์น '+N[current()]);save();render()}
 function chooseFallAxis(a){snap();const r=E.chooseFallAxis(state,a);if(!r.ok){undos.pop();say(r.error)}else say('เลือกแนว '+(a==='row'?'แถว':'คอลัมน์')+' แล้ว · LAND เมื่อถึงเทิร์นถัดไป');save();render()}
@@ -65,6 +65,7 @@ function drawNextTile(){say('ระบบจั่วไทล์อัตโน
 function choose(){render()}
 function rotate(){say('ระบบวางไทล์และหมุนให้เชื่อม Pathway อัตโนมัติ')}
 function setMode(){render()}
+function switchGameMode(){say('Original Standard เป็นโหมดหลัก · Advanced ปิดไว้เพื่อไม่ให้กติกาปะปน')}
 function previewAttack(){const t=state.board[selected];document.getElementById('attackInfo').textContent=t?.type==='wax'?'แนวโจมตี: '+Array.from(E.monsterRays(state,selected)).map(E.label).join(', '):'เลือกช่อง Wax Eater ก่อน'}
 function coachShowBoardHelp(){alert('Original Standard: MOVE 1 ช่องตาม Pathway · STAY รับ Nerve และทิ้ง 1 Tile · Crumbling กลายเป็น Pit ในเทิร์นถัดไป · Wax Eater โจมตี 4 ทิศและ Chain Reaction · Lights Out บังคับ MOVE · Draw Stack หมดเข้าสู่ Final Flickers')}
 function monsterGuide(){return '<details open><summary>Wax Eater</summary><p>โจมตี 4 ทิศตาม Pathway ต่อเนื่องและวนขอบกระดานได้ ช่องว่างและ Pit หยุดแนวโจมตี Chain Reaction ทำงานอัตโนมัติ ผู้ถูกโจมตีทิ้ง 3 แผ่นและ LIGHTS OUT; ใช้ Nerve 1 เพื่อ Block เหลือ 2 แผ่น</p></details><details><summary>Lights Out / Re-light</summary><p>ต้อง MOVE ทุกเทิร์นและจั่วเฉพาะช่องที่เดินเข้า เมื่ออยู่ติดกับผู้เล่นที่มีแสงผ่าน Pathway เทียนจะติดอีกครั้ง</p></details><details><summary>Crumbling / Pit Jump</summary><p>Start, Straight, Key และ T ที่มีรอยแตกจะกลายเป็น Pit ในเทิร์นหลังจากเข้าไปอยู่บนแผ่นนั้น การตก Pit จบเทิร์น เลือกแถวหรือคอลัมน์ แล้ว LAND ในเทิร์นถัดไป</p></details>'}
