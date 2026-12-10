@@ -27,6 +27,47 @@ function legal(){
  if(state.phase==='play'&&state.players[who]!=null){const a=E.connectedMoves(state,who);return state.lights[who]?a:a.concat(E.legalEmptyMoves(state,who))}
  return [];
 }
+function previewSelectedMove(){
+ const panel=document.getElementById('decisionPreview'),body=document.getElementById('decisionPreviewBody');
+ if(!panel||!body)return;
+ const who=current(),from=state.players[who],dest=selected;
+ const canPreview=state.phase==='play'&&!state.gameStatus&&!state.pendingManualDraw&&!state.pendingScramble&&!state.pendingReplacement&&from!==null&&legal().includes(dest);
+ if(!canPreview){panel.style.display='none';return}
+ panel.style.display='block';
+ const tile=state.board[dest],charge=tile?.type==='wax'&&state.lights[who];
+ const items=[];
+ items.push('<b>ก่อนเดิน:</b> '+E.label(from)+' → '+E.label(dest));
+ if(!tile&&!state.lights[who]){
+  items.push('ช่องนี้ว่าง · LIGHTS OUT จะต้องจั่วไทล์จริงมาวางที่ช่องนี้');
+  items.push('<b>ผลหลังเปิดไทล์ยังไม่แน่นอน</b> จนกว่าคุณจะบอกชนิดไทล์ที่จั่วได้');
+  body.innerHTML=items.join('<br>');return;
+ }
+ if(tile?.type==='wax'&&state.lights[who]){
+  items.push('<b>พบ Wax Eater:</b> ต้องเลือก CHARGE และใช้ Nerve 1 ก่อนเดินเข้า');
+  if(state.nerve[who]<1){items.push('Nerve ไม่พอ · เดินเข้าไม่ได้');body.innerHTML=items.join('<br>');return}
+ }
+ const sim=E.clone(state),before=sim.log.length;
+ const result=E.move(sim,dest,()=>0.37,()=>false,!!charge);
+ if(!result.ok){items.push('ไม่สามารถเดินได้: '+result.error);body.innerHTML=items.join('<br>');return}
+ const newLogs=sim.log.slice(0,Math.max(0,sim.log.length-before));
+ if(sim.board[from]?.type==='pit')items.push('ช่องเดิม '+E.label(from)+' จะกลายเป็น Pit (เพราะเป็น Crumbling)');
+ if(tile?.type==='key')items.push('จะเก็บ Key ที่ '+E.label(dest));
+ if(tile?.type==='wax'){
+  items.push('<b>อสูรโจมตี:</b> ระบบคำนวณแนวโจมตีและผลต่อ Prisoner จากกระดานปัจจุบัน');
+  const hits=newLogs.filter(x=>x.includes('ถูกโจมตี'));
+  items.push(hits.length?hits.join('<br>'):'ยังไม่มีผู้เล่นอยู่ในแนวโจมตีที่เชื่อมถึง');
+  items.push('Wax Eater จะเปลี่ยนเป็น Pit · จากนั้นต้อง SCRAMBLE ไปช่องติดกัน'+(charge?' หรือเลือก FALL ได้เพราะ CHARGE':''));
+ }else{
+  const hits=newLogs.filter(x=>x.includes('ถูกโจมตี'));
+  if(hits.length)items.push('<b>ผลอสูร:</b> '+hits.join('<br>'));
+  else items.push('ไม่มี Wax Eater โจมตีจากการเดินครั้งนี้');
+  if(newLogs.some(x=>x.includes('LIGHTS OUT')))items.push('มี Prisoner ถูกทำให้ LIGHTS OUT');
+ }
+ if(result.falling)items.push('<b>ผลต่อ:</b> Prisoner จะตก Pit และต้องเลือกแนว Pit Jump');
+ if(sim.pendingManualDraw)items.push('ระบบจะหยุดรอให้คุณบันทึกไทล์จริงที่ต้องเปิดต่อ');
+ items.push('<small>นี่คือการจำลองจากสถานะกระดานปัจจุบัน ยังไม่เปลี่ยนเกมจริงจนกด MOVE</small>');
+ body.innerHTML=items.join('<br>');
+}
 function pick(i){selected=i;render()}
 function startOriginalGame(){
  if(state.sessionStarted&&!confirm('เริ่มเกมใหม่และแทนที่เกมปัจจุบัน?'))return;selectedRotation=0;
@@ -127,6 +168,6 @@ function render(){
  document.getElementById('inventory').innerHTML=['key','wax','gate','straight','tee','cross'].map(k=>'<div class="row"><span>'+({key:'Key',wax:'Wax Eater',gate:'Gate',straight:'Straight',tee:'T',cross:'Four-way'})[k]+'</span><b>'+(counts[k]||0)+'</b></div>').join('');
  document.getElementById('light').checked=state.lights[current()];
  document.getElementById('modeDescription').textContent='ORIGINAL STANDARD · 4 PRISONERS · 6×6 · Solo Game Master';document.getElementById('modeLabel').textContent='Original Standard · ระบบจัดการกติกาและสถานะเกม';
- coach();save();
+ coach();previewSelectedMove();save();
 }
 try{render()}catch(e){const el=document.getElementById('bootError');el.style.display='block';el.textContent='Game Master error: '+e.message;console.error(e)}
