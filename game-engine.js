@@ -88,7 +88,7 @@ function startAt(s,index,rng,askBlock,rotation){
  if(index<0||index>=N||s.board[index]||occupied(s,index,-1))return {ok:false,error:'ตำแหน่งเริ่มต้นต้องเป็นช่องว่างที่ไม่มี Prisoner'};
  s.board[index]=makeTile('start','S'+(who+1),true);s.board[index].rot=((rotation||0)%4+4)%4;s.players[who]=index;s.setupPlaced++;
  note(s,LABELS[who]+' วาง Start Tile ที่ '+label(index));
- fillOpen(s,who,rng,askBlock||null);discardDarkness(s,'หลังตั้งต้น');settleRelight(s,askBlock||null);
+ settleRelight(s,askBlock||null,who,true,rng||Math.random);
  s.setupIndex++;
  if(s.setupIndex>=4){s.phase='play';s.turn=0;s.turnAction=null;note(s,'ตั้งต้นครบ 4 Prisoners · เริ่มเกม');}
  checkEnd(s);return {ok:true,setupComplete:s.phase==='play'};
@@ -223,9 +223,9 @@ function stay(s,rng,askBlock){
   }else s.discardPile.push({...t,reason:'stay-discard'});
  }
  if(here.crumbling){if(s.pendingReplacement){s.pendingCollapse={prisoner:who,index:at};note(s,'หลังแทนที่ Wax Eater จะ COLLAPSE และ FALL จาก Crumbling Tile')}else{note(s,'STAY บน Crumbling Tile · กลายเป็น Pit');s.pendingCollapse={prisoner:who,index:at};collapseAfterStay(s,rng,askBlock)}}
- discardDarkness(s,'หลัง STAY');settleRelight(s,askBlock);checkEnd(s);return {ok:true};
+ settleRelight(s,askBlock,who,false,rng||Math.random);checkEnd(s);return {ok:true};
 }
-function replaceWithWax(s,index,rng,askBlock){if(s.gameStatus)return {ok:false,error:'เกมจบแล้ว'};if(!s.pendingReplacement||!s.pendingReplacement.candidates.includes(index))return {ok:false,error:'เลือกแผ่นที่เชื่อมกับ Prisoner เพื่อแทนที่ด้วย Wax Eater'};const p=s.pendingReplacement,t=s.board[index];if(t)s.discardPile.push({...t,reason:'replaced-by-wax',discardedFrom:label(index)});s.board[index]=makeTile('wax',p.tile.id,false);s.pendingReplacement=null;s.phase='play';note(s,'Wax Eater แทนที่ '+label(index));if(s.pendingCollapse)collapseAfterStay(s,rng,askBlock);discardDarkness(s,'หลังแทนที่ Wax Eater');settleRelight(s,askBlock);checkEnd(s);return {ok:true}}
+function replaceWithWax(s,index,rng,askBlock){if(s.gameStatus)return {ok:false,error:'เกมจบแล้ว'};if(!s.pendingReplacement||!s.pendingReplacement.candidates.includes(index))return {ok:false,error:'เลือกแผ่นที่เชื่อมกับ Prisoner เพื่อแทนที่ด้วย Wax Eater'};const p=s.pendingReplacement,t=s.board[index];if(t)s.discardPile.push({...t,reason:'replaced-by-wax',discardedFrom:label(index)});s.board[index]=makeTile('wax',p.tile.id,false);s.pendingReplacement=null;s.phase='play';note(s,'Wax Eater แทนที่ '+label(index));if(s.pendingCollapse)collapseAfterStay(s,rng,askBlock);settleRelight(s,askBlock,p.prisoner,false,rng||Math.random);checkEnd(s);return {ok:true}}
 function passKey(s,from,to){
  if(s.phase!=='play'||s.pendingScramble||s.pendingReplacement||s.pendingCollapse||s.gameStatus)return {ok:false,error:'ยังไม่สามารถส่ง Key ได้ในสถานะนี้'};
  if(!s.keys[from]||s.keys[to])return {ok:false,error:'การส่ง Key ต้องมีผู้ส่งที่ถือ Key และผู้รับที่ยังไม่มี Key'};
@@ -249,7 +249,7 @@ function endTurn(s,rng,askBlock){
  if(!s.turnAction)return {ok:false,error:'ต้องเลือก MOVE หรือ STAY ก่อนจบเทิร์น'};
  if(s.moveAgainArmed)return {ok:false,error:'ใช้ MOVE เพิ่มจาก Nerve ให้เสร็จก่อนจบเทิร์น'};
  const who=current(s);
- settleRelight(s,askBlock);
+ settleRelight(s,askBlock,null,false,rng||Math.random);
  if(s.finalFlickers&&s.drawPile.length===0&&!s._sustained&&!s.flickerDoneThisTurn){
   s.finalFlickersPending=true;s.phase='flicker';note(s,'FINAL FLICKERS · เลือก Tile ที่มีแสง 1 แผ่นเพื่อทิ้ง');return {ok:true,flicker:true};
  }
