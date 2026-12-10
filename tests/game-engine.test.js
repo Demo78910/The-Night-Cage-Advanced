@@ -1,0 +1,131 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+require('../game-engine.js');
+const E = global.NightCageEngine;
+function seeded(seed=17){let x=seed;return ()=>((x=(x*48271)%2147483647)/2147483647)}
+function tile(type,id,rot=0,crumbling){return {...E.makeTile(type,id,crumbling),rot}}
+function playState(){const s=E.fresh(seeded());s.phase='play';return s}
+
+test('Standard draw stack has exact 66-tile composition and opening stack',()=>{
+ const s=E.fresh(seeded(1)),counts=s.drawPile.reduce((a,t)=>(a[t.type]=(a[t.type]||0)+1,a),{});
+ assert.equal(s.drawPile.length,66);
+ assert.deepEqual(counts,{key:6,wax:12,gate:4,straight:8,tee:26,cross:10});
+ assert.equal(new Set(s.drawPile.map(t=>t.id)).size,66);
+ assert.deepEqual(s.drawPile.slice(0,8).reduce((a,t)=>(a[t.type]=(a[t.type]||0)+1,a),{}),{tee:4,cross:2,straight:2});
+ assert.equal(s.drawPile.slice(0,8).filter(t=>t.type==='tee'&&t.crumbling).length,0);
+});
+
+test('four Prisoners set up on a 6x6 board and start with four-way Crumbling tiles',()=>{
+ const s=E.fresh(seeded(2));
+ for(const p of [0,9,27,18])assert.equal(E.startAt(s,p,seeded(p+3)).ok,true);
+ assert.equal(s.phase,'play');
+ assert.equal(s.players.length,4);
+ assert.equal(s.players.every(p=>p!==null),true);
+ for(const p of s.players){assert.equal(s.board[p].type,'start');assert.equal(s.board[p].crumbling,true);assert.equal(E.exits(s.board[p]).length,4)}
+});
+
+test('board wraps at all four edges',()=>{
+ assert.equal(E.step(0,0),30);
+ assert.equal(E.step(5,1),0);
+ assert.equal(E.step(30,2),0);
+ assert.equal(E.step(0,3),5);
+});
+
+test('movement requires a connected passage and collapses the Crumbling tile left behind',()=>{
+ const s=playState();s.board[7]=tile('start','S');s.board[8]=tile('straight','T',1);s.players[0]=7;
+ const r=E.move(s,8,seeded(),()=>false,false);
+ assert.equal(r.ok,true);assert.equal(s.board[7].type,'pit');assert.equal(s.players[0],8);
+ assert.equal(E.move(s,9,seeded(),()=>false,false).ok,false,'cannot move twice without spending Nerve');
+});
+
+test('Wax Eater attacks chain through connected lines and apply one penalty per monster',()=>{
+ const s=playState();s.board[0]=tile('wax','W1');s.board[1]=tile('straight','S1',1);s.board[2]=tile('wax','W2');s.board[3]=tile('straight','S2',1);s.players[0]=3;
+ const hits=E.attack(s,[0],seeded(),()=>false);
+ assert.equal(hits.length,2);assert.equal(s.discardPile.length,6);assert.equal(s.lights[0],false);
+});
+
+test('Nerve Block reduces monster discard from three to two',()=>{
+ const s=playState();s.board[0]=tile('wax','W1');s.board[1]=tile('straight','S1',1);s.players[0]=1;s.nerve[0]=1;
+ const hits=E.attack(s,[0],seeded(),()=>true);
+ assert.equal(hits[0].discarded,2);assert.equal(s.discardPile.length,2);assert.equal(s.nerve[0],0);
+});
+
+test('Lights Out move draws only the tile entered and can collect a Key',()=>{
+ const s=playState();s.board[7]=tile('cross','S');s.players[0]=7;s.lights[0]=false;s.drawPile=[tile('key','K1'),...s.drawPile];
+ const before=s.drawPile.length,r=E.move(s,8,seeded(),()=>false,false);
+ assert.equal(r.ok,true);assert.equal(before-s.drawPile.length,1);assert.equal(s.board[8].type,'key');assert.equal(s.keys[0],true);
+});
+
+test('STAY gains one Nerve up to two and discards one tile',()=>{
+ const s=playState();s.board[7]=tile('cross','S');s.players[0]=7;s.nerve[0]=1;
+ const before=s.drawPile.length,r=E.stay(s,seeded(),()=>false);
+ assert.equal(r.ok,true);assert.equal(s.nerve[0],2);assert.equal(before-s.drawPile.length,1);assert.equal(s.discardPile.length,1);
+});
+
+test('Nerve Move Again arms one extra move and prevents ending before it is used',()=>{
+ const s=playState();s.board[7]=tile('cross','S');s.board[8]=tile('straight','A',1);s.board[9]=tile('straight','B',1);s.players[0]=7;s.turnAction='move';
+ assert.equal(E.spendNerve(s,'move-again').ok,true);
+ assert.equal(E.endTurn(s).ok,false);
+ assert.equal(E.move(s,8,seeded(),()=>false,false).ok,true);
+ assert.equal(s.moveAgainArmed,false);
+});
+
+test('Pit fall ends the turn and the Prisoner lands on their next turn',()=>{
+ const s=playState();s.board[7]=tile('cross','S');s.board[8]=tile('pit','P');s.players[0]=7;
+ const r=E.move(s,8,seeded(),()=>false,false);assert.equal(r.falling,true);
+ assert.equal(s.players[0],null);assert.equal(s.pendingFalls.length,1);
+ assert.equal(E.endTurn(s).ok,true);assert.equal(s.turn,1);
+ s.turn=0;s.turnSerial=4;s.pendingFall=s.pendingFalls[0];assert.equal(E.chooseFallAxis(s,'row').ok,true);
+ s.drawPile=[tile('tee','LAND'),...s.drawPile];
+ const dest=E.landingSpaces(s)[0],land=E.land(s,dest,seeded(),()=>false);
+ assert.equal(land.ok,true);assert.equal(s.players[0],dest);assert.equal(s.pendingFalls.length,0);
+});
+
+test('Multiple Prisoners can be falling at the same time',()=>{
+ const s=playState();s.players=[0,7,null,null];s.board[0]=tile('pit','P1');s.board[7]=tile('pit','P2');
+ E.fall(s,0,0);E.fall(s,1,7);
+ assert.equal(s.pendingFalls.length,2);
+});
+
+test('A falling Prisoner loses immediately if no Draw Stack tile remains to land',()=>{
+ const s=playState();s.players[0]=null;s.pendingFalls=[{prisoner:0,pitIndex:7,axis:'row',line:1,readyTurnSerial:0}];s.pendingFall=s.pendingFalls[0];s.turnSerial=1;s.drawPile=[];
+ const r=E.land(s,6,seeded(),()=>false);
+ assert.equal(r.ok,false);assert.equal(s.gameStatus,'defeat');
+});
+
+test('LIGHTS OUT Prisoner automatically re-lights when adjacent and connected to a lit Prisoner',()=>{
+ const s=playState();s.board[7]=tile('cross','A');s.board[8]=tile('cross','B');s.players[0]=7;s.players[1]=8;s.lights[1]=false;
+ assert.deepEqual(E.relightAdjacent(s),[1]);assert.equal(s.lights[1],true);
+});
+
+test('Final Flickers removes one tile after each turn and advances once',()=>{
+ const s=playState();s.board[7]=tile('cross','A');s.board[8]=tile('gate','G');s.board[14]=tile('key','K');s.players=[8,8,8,8];s.keys=[true,true,true,false];s.drawPile=[];s.finalFlickers=true;s.turnAction='move';
+ const f=E.endTurn(s);assert.equal(f.flicker,true);
+ assert.equal(E.removeForFlicker(s,7).ok,true);
+ assert.equal(E.endTurn(s).ok,true);assert.equal(s.turn,1);
+});
+
+test('Sustain spends one Nerve and skips this Final Flickers removal',()=>{
+ const s=playState();s.board[7]=tile('cross','A');s.board[8]=tile('gate','G');s.board[14]=tile('key','K');s.players=[8,8,8,8];s.keys=[true,true,true,false];s.drawPile=[];s.finalFlickers=true;s.turnAction='move';s.nerve[0]=1;
+ assert.equal(E.sustain(s).ok,true);assert.equal(s.nerve[0],0);assert.equal(E.endTurn(s).ok,true);assert.equal(s.turn,1);
+});
+
+test('Keys can be passed between adjacent connected Prisoners',()=>{
+ const s=playState();s.board[7]=tile('cross','A');s.board[8]=tile('cross','B');s.players[0]=7;s.players[1]=8;s.keys[0]=true;
+ assert.equal(E.passKey(s,0,1).ok,true);assert.equal(s.keys[0],false);assert.equal(s.keys[1],true);
+});
+
+test('Victory requires all four Keys and all four Prisoners on the same Gate',()=>{
+ const s=playState();s.board[7]=tile('gate','G');s.players=[7,7,7,7];s.keys=[true,true,true,true];
+ assert.equal(E.checkEnd(s),'victory');
+});
+
+test('Defeat occurs when all Gates are lost',()=>{
+ const s=playState();s.board=Array(36).fill(null);s.drawPile=s.drawPile.filter(t=>t.type!=='gate');
+ assert.equal(E.checkEnd(s),'defeat');
+});
+
+test('Defeat occurs when no single Gate can be reached by all Prisoners after the Draw Stack empties',()=>{
+ const s=playState();s.board[0]=tile('gate','G');s.players=[0,9,18,27];s.keys=[true,true,true,true];s.drawPile=[];s.finalFlickers=true;
+ assert.equal(E.checkEnd(s),'defeat');
+});
