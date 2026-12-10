@@ -50,6 +50,7 @@ function stayTurn(){
  const r=E.stay(state,Math.random,askBlock);if(!r.ok){undos.pop();say(r.error)}else say('STAY เสร็จแล้ว · ตรวจ Pit / Darkness / Nerve');save();render();
 }
 function nextTurn(){snap();const r=E.endTurn(state,Math.random,askBlock);if(!r.ok){undos.pop();say(r.error)}else say(r.flicker?'FINAL FLICKERS · เลือก Tile ที่มีแสง 1 แผ่น':'เริ่มเทิร์น '+N[current()]);save();render()}
+function fallFromScramble(){snap();const r=E.fallFromScramble(state,Math.random,askBlock);if(!r.ok){undos.pop();say(r.error)}else say('เลือก FALL · Prisoner จะ LAND ในเทิร์นถัดไป');save();render()}
 function chooseFallAxis(a){snap();const r=E.chooseFallAxis(state,a);if(!r.ok){undos.pop();say(r.error)}else say('เลือกแนว '+(a==='row'?'แถว':'คอลัมน์')+' แล้ว · LAND เมื่อถึงเทิร์นถัดไป');save();render()}
 function moveAgain(){snap();const r=E.spendNerve(state,'move-again');if(!r.ok){undos.pop();say(r.error)}else say('ใช้ Nerve แล้ว · MOVE เพิ่มอีกครั้ง');save();render()}
 function sustain(){snap();const r=E.sustain(state);if(!r.ok){undos.pop();say(r.error)}else say('SUSTAIN สำเร็จ · ข้าม Final Flickers รอบนี้');save();render()}
