@@ -152,17 +152,18 @@ function chooseFallAxis(s,axis){
 }
 function landingSpaces(s){
  if(!s.pendingFall||s.pendingFall.prisoner!==current(s)||s.pendingFall.axis==null)return [];
- const f=s.pendingFall,arr=[];
- for(let k=0;k<6;k++){const i=f.axis==='row'?f.line*6+k:k*6+f.line;if(!s.board[i]&&!occupied(s,i,-1))arr.push(i)}
- return arr;
+ const f=s.pendingFall,empty=[],existing=[];
+ for(let k=0;k<6;k++){const i=f.axis==='row'?f.line*6+k:k*6+f.line;if(!s.board[i]&&!occupied(s,i,-1))empty.push(i);else if(s.board[i]&&(!occupied(s,i,-1)||s.board[i].type==='gate'))existing.push(i)}
+ return empty.length?empty:existing;
 }
 function land(s,index,rng,askBlock){
  if(!Array.isArray(s.pendingFalls))s.pendingFalls=s.pendingFall?[s.pendingFall]:[];const f=s.pendingFalls.find(x=>x.prisoner===current(s));if(!f||(s.turnSerial||0)<(f.readyTurnSerial||0))return {ok:false,error:'ยังไม่ถึงเทิร์น LAND ของ Prisoner นี้'};s.pendingFall=f;
  if(!landingSpaces(s).includes(index))return {ok:false,error:'ต้องเลือกช่องว่างในแถว/คอลัมน์ที่เลือก'};
- const who=f.prisoner,t=draw(s);if(!t){s.gameStatus='defeat';s.gameReason='Prisoner ตก Pit แต่ไม่มีแผ่นเหลือให้ LAND';note(s,'DEFEAT · '+s.gameReason);return {ok:false,error:'Draw Stack หมด · DEFEAT'}}
- const dirOptions=DIRS;const rot=autoOrient(t.type,dirOptions[0],rng||Math.random);t.rot=rot===null?0:rot;s.board[index]=t;s.players[who]=index;s.pendingFalls=s.pendingFalls.filter(x=>x.prisoner!==who);s.pendingFall=s.pendingFalls.find(x=>x.prisoner===current(s))||null;s.phase='play';
+ const who=f.prisoner;if(!s.drawPile.length){s.gameStatus='defeat';s.gameReason='Prisoner ตก Pit แต่ไม่มีแผ่นเหลือให้ LAND';note(s,'DEFEAT · '+s.gameReason);return {ok:false,error:'Draw Stack หมด · DEFEAT'}}
+ let t=s.board[index];if(!t){t=draw(s);const rot=autoOrient(t.type,0,rng||Math.random);t.rot=rot===null?0:rot;s.board[index]=t}else{note(s,'ไม่มีช่องว่าง · LAND บน Tile เดิมที่ '+label(index))}s.players[who]=index;s.pendingFalls=s.pendingFalls.filter(x=>x.prisoner!==who);s.pendingFall=s.pendingFalls.find(x=>x.prisoner===current(s))||null;s.phase='play';
  note(s,LABELS[who]+' LAND ที่ '+label(index)+' ด้วย '+t.type);
  if(t.type==='key'&&!s.keys[who]){s.keys[who]=true;t.keyCollected=true;note(s,LABELS[who]+' เก็บ Key')}
+ if(t.type==='pit'){fall(s,who,index);discardDarkness(s,'LAND ลง Pit');return {ok:true,falling:true}}
  if(t.type==='wax'){triggerForMove(s,who,index,rng,askBlock);s.board[index]=makeTile('pit',t.id,false);s.pendingScramble={prisoner:who,from:index};s.phase='scramble';note(s,'LAND บน Wax Eater · โจมตีแล้ว ต้อง SCRAMBLE ไปยังช่องติดกัน')}
  else {fillOpen(s,who,rng,askBlock)}
  discardDarkness(s,'หลัง LAND');relightAdjacent(s,askBlock);checkEnd(s);return {ok:true};
@@ -191,7 +192,7 @@ function move(s,dest,rng,askBlock,charge){
  s.players[who]=dest;s.turnAction='move';s.moveAgainArmed=false;
  if(!wasLight&&!destTile){const t=draw(s);const d=exits(old).find(x=>step(from,x)===dest);t.rot=autoOrient(t.type,d,rng||Math.random)||0;s.board[dest]=t;note(s,'LIGHTS OUT · จั่วและวาง '+t.type+' ที่ '+label(dest))}s.lastAction={who,from,to:dest,kind:'move'};
  note(s,LABELS[who]+' MOVE '+label(from)+' → '+label(dest));
- if(destTile?.type==='key'&&!s.keys[who]){s.keys[who]=true;destTile.keyCollected=true;note(s,LABELS[who]+' เก็บ Key ที่ '+label(dest))}
+ const landedTile=s.board[dest];if(landedTile?.type==='key'&&!s.keys[who]){s.keys[who]=true;landedTile.keyCollected=true;note(s,LABELS[who]+' เก็บ Key ที่ '+label(dest))}
  if(old?.crumbling){s.board[from]=makeTile('pit',old.id,false);note(s,'Cr umbling Tile '+label(from)+' กลายเป็น Pit')}
  if(destTile?.type==='pit'){fall(s,who,dest);discardDarkness(s,'หลังตก Pit');return {ok:true,falling:true}}
  if(destTile?.type==='wax'){const events=triggerForMove(s,who,dest,rng,askBlock);note(s,'CHARGE เข้า Wax Eater · โจมตีทันทีและ LIGHTS OUT');discardDarkness(s,'หลัง CHARGE');checkEnd(s);return {ok:true,events,charged:true}}
@@ -228,8 +229,8 @@ function passKey(s,from,to){
 }
 function spendNerve(s,kind,opts){
  const who=current(s);if(s.nerve[who]<1)return {ok:false,error:'Nerve ไม่พอ'};
- if(kind==='move-again'){if(s.turnAction!=='move')return {ok:false,error:'ต้อง MOVE ก่อนจึงใช้ Nerve เพื่อ MOVE อีกครั้งได้'};s.nerve[who]--;s.extraMoves++;s.moveAgainArmed=true;note(s,LABELS[who]+' ใช้ Nerve เพื่อ MOVE อีกครั้ง');return {ok:true}}
- if(kind==='stay-lights-out'){if(s.lights[who])return {ok:false,error:'เทียนยังติดอยู่'};s.nerve[who]--;s._nerveStay=true;note(s,LABELS[who]+' ใช้ Nerve เพื่อ STAY ขณะ LIGHTS OUT');return {ok:true}}
+ if(kind==='move-again'){if(s.turnAction!=='move'||s.moveAgainArmed)return {ok:false,error:'ต้อง MOVE ก่อนจึงใช้ Nerve เพื่อ MOVE อีกครั้งได้'};s.nerve[who]--;s.extraMoves++;s.moveAgainArmed=true;note(s,LABELS[who]+' ใช้ Nerve เพื่อ MOVE อีกครั้ง');return {ok:true}}
+ if(kind==='stay-lights-out'){if(s.lights[who])return {ok:false,error:'เทียนยังติดอยู่'};if(s.turnAction)return {ok:false,error:'ใช้ MOVE ไปแล้ว ไม่สามารถ STAY ซ้ำในเทิร์นเดียวกัน'};s.nerve[who]--;s._nerveStay=true;note(s,LABELS[who]+' ใช้ Nerve เพื่อ STAY ขณะ LIGHTS OUT');return {ok:true}}
  if(kind==='sustain'){if(!s.finalFlickers||!s.turnAction)return {ok:false,error:'Sustain ใช้ได้หลังดำเนินการในเทิร์นที่เข้าสู่ Final Flickers'};s.nerve[who]--;s.finalFlickersPending=false;note(s,LABELS[who]+' ใช้ Nerve SUSTAIN · ข้ามการทิ้ง Tile เพิ่ม');return {ok:true}}
  return {ok:false,error:'คำสั่ง Nerve ไม่ถูกต้อง'};
 }
@@ -252,7 +253,7 @@ function endTurn(s,rng,askBlock){
 }
 function removeForFlicker(s,index){
  if(s.phase!=='flicker'||!s.finalFlickersPending||!s.board[index])return {ok:false,error:'เลือก Tile ที่จะทิ้งไม่ได้'};
- const t=removeTile(s,index,'final-flickers');if(s.players.includes(index)){const who=s.players.indexOf(index);fall(s,who,index)}
+ const t=removeTile(s,index,'final-flickers');const affected=s.players.map((p,i)=>p===index?i:null).filter(i=>i!==null);for(const who of affected)fall(s,who,index);
  s.finalFlickersPending=false;s.flickerDoneThisTurn=true;s.phase=s.pendingFall?'play':'play';note(s,'FINAL FLICKERS ทิ้ง '+label(index));checkEnd(s);return {ok:true};
 }
 function sustain(s){const r=spendNerve(s,'sustain');if(r.ok){s._sustained=true;s.flickerDoneThisTurn=true;s.finalFlickersPending=false;s.phase='play'}return r}
