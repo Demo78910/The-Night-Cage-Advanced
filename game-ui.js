@@ -55,7 +55,7 @@ function chooseFallAxis(a){snap();const r=E.chooseFallAxis(state,a);if(!r.ok){un
 function moveAgain(){snap();const r=E.spendNerve(state,'move-again');if(!r.ok){undos.pop();say(r.error)}else say('ใช้ Nerve แล้ว · MOVE เพิ่มอีกครั้ง');save();render()}
 function sustain(){snap();const r=E.sustain(state);if(!r.ok){undos.pop();say(r.error)}else say('SUSTAIN สำเร็จ · ข้าม Final Flickers รอบนี้');save();render()}
 function passKey(){const a=Number(document.getElementById('keyFrom').value),b=Number(document.getElementById('keyTo').value);snap();const r=E.passKey(state,a,b);if(!r.ok){undos.pop();say(r.error)}else say('ส่ง Key สำเร็จ');save();render()}
-function undo(){if(!undos.length){say('ไม่มีประวัติให้ย้อน');return}state=undos.pop();save();render()}
+function undo(){if(!undos.length){say('ไม่มีประวัติให้ย้อน');return}state=undos.pop();if(state.ui){selected=state.ui.selected??14;mode=state.ui.mode||'move';kind=state.ui.kind||'start';rotation=state.ui.rotation||0;pending=!!state.ui.pending;selectedRotation=state.ui.selectedRotation||0}save();render()}
 function resetGame(){startOriginalGame()}
 function setControllerCount(v){state.controllers=Math.max(1,Math.min(4,Number(v)||1));state.playerNames=Array.from({length:state.controllers},(_,i)=>state.playerNames?.[i]||'Player '+(i+1));state.owners=state.controllers===1?[0,0,0,0]:state.controllers===2?[0,0,1,1]:state.controllers===3?[0,1,2,0]:[0,1,2,3];save();render()}
 function assignOwner(i,v){state.owners[i]=Number(v);save();render()}
