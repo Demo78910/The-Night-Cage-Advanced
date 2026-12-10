@@ -198,11 +198,11 @@ function move(s,dest,rng,askBlock,charge){
  s.players[who]=dest;s.turnAction='move';s.moveAgainArmed=false;
  if(!wasLight&&!destTile){const t=draw(s);const d=exits(old).find(x=>step(from,x)===dest);t.rot=autoOrient(t.type,d,random)||0;s.board[dest]=t;note(s,'LIGHTS OUT · จั่วและวาง '+t.type+' ที่ '+label(dest))}
  s.lastAction={who,from,to:dest,kind:'move'};note(s,LABELS[who]+' MOVE '+label(from)+' → '+label(dest));
- const landedTile=s.board[dest],triggered=landedTile?.type==='pit'?[]:triggeredByMove(s,from,dest);
+ const landedTile=s.board[dest],triggered=triggeredByMove(s,from,dest);
  if(landedTile?.type==='key'&&!s.keys[who]){s.keys[who]=true;landedTile.keyCollected=true;note(s,LABELS[who]+' เก็บ Key ที่ '+label(dest))}
  if(old?.crumbling){s.board[from]=makeTile('pit',old.id,false);note(s,'Crumbling Tile '+label(from)+' กลายเป็น Pit')}
- if(landedTile?.type==='pit'){fall(s,who,dest,[],random,askBlock);settleRelight(s,askBlock,null,false,random);checkEnd(s);return {ok:true,falling:true,events:[]}}
- if(landedTile?.type==='wax'){const events=attack(s,triggered,random,askBlock);s.board[dest]=makeTile('pit',landedTile.id,false);s.pendingScramble={prisoner:who,from:dest,canFall:false};s.phase='scramble';note(s,(charge&&wasLight?'CHARGE · ':'LIGHTS OUT · ')+'Wax Eater โจมตีแล้วกลายเป็น Pit · ต้อง SCRAMBLE');discardDarkness(s,'หลัง Wax Eater');checkEnd(s);return {ok:true,events,charged:!!(charge&&wasLight)}}
+ if(landedTile?.type==='pit'){fall(s,who,dest,triggered,random,askBlock);settleRelight(s,askBlock,null,false,random);checkEnd(s);return {ok:true,falling:true,events:[]}}
+ if(landedTile?.type==='wax'){const events=attack(s,triggered,random,askBlock);s.board[dest]=makeTile('pit',landedTile.id,false);s.pendingScramble={prisoner:who,from:dest,canFall:!!(charge&&wasLight)};s.phase='scramble';note(s,(charge&&wasLight?'CHARGE · ':'LIGHTS OUT · ')+'Wax Eater โจมตีแล้วกลายเป็น Pit · ต้อง SCRAMBLE');discardDarkness(s,'หลัง Wax Eater');checkEnd(s);return {ok:true,events,charged:!!(charge&&wasLight)}}
  const events=attack(s,triggered,random,askBlock);settleRelight(s,askBlock,who,true,random);checkEnd(s);return {ok:true,events};
 }
 function collapseAfterStay(s,rng,askBlock){const p=s.pendingCollapse;if(!p)return {ok:false};const at=p.index,who=p.prisoner,here=s.board[at],triggered=triggeredByPosition(s,at);if(here?.crumbling)s.board[at]=makeTile('pit',here.id,false);s.pendingCollapse=null;fall(s,who,at,triggered,rng,askBlock);return {ok:true}}
