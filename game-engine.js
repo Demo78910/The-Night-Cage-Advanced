@@ -19,7 +19,7 @@ function deck(rng){
  function add(type,n,crumbCount){for(let i=0;i<n;i++)all.push(makeTile(type,'T'+String(id++).padStart(3,'0'),i<(crumbCount||0)))}
  add('key',6,6);add('wax',12,0);add('gate',4,0);add('straight',8,8);add('tee',26,2);add('cross',10,0);
  shuffle(all,rng);
- const opening=[];let take=(type,n)=>{for(let i=0;i<n;i++){const k=all.findIndex(t=>t.type===type);if(k<0)throw Error('Opening tile shortage: '+type);opening.push(all.splice(k,1)[0])}};
+ const opening=[];let take=(type,n)=>{for(let i=0;i<n;i++){const k=all.findIndex(t=>t.type===type&&(type!=='tee'||!t.crumbling));if(k<0)throw Error('Opening tile shortage: '+type);opening.push(all.splice(k,1)[0])}};
  take('tee',4);take('cross',2);take('straight',2);shuffle(opening,rng);
  return {drawPile:opening.concat(all),nextTileId:id};
 }
