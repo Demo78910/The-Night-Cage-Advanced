@@ -134,10 +134,10 @@ function checkEnd(s){
  
  if(s.finalFlickers&&s.drawPile.length===0){
   const gatesOnBoard=s.board.map((t,i)=>t?.type==='gate'?i:null).filter(i=>i!==null);
-  if(s.players.some(p=>p==null)){s.gameStatus='defeat';s.gameReason='Prisoner หายไปในความมืด';return 'defeat'}
-  for(const p of s.players){const seen=new Set([p]),q=[p];while(q.length){const at=q.shift();for(const d of exits(s.board[at])){const n=step(at,d);if(s.board[n]&&connected(s.board,at,n)&&!seen.has(n)){seen.add(n);q.push(n)}}}
-   if(!gatesOnBoard.some(g=>seen.has(g))){s.gameStatus='defeat';s.gameReason='เส้นทางจาก Prisoner '+label(p)+' ไปยัง Gate ถูกตัดขาด';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
-  }
+  if((s.pendingFalls||[]).length&&s.drawPile.length===0){s.gameStatus='defeat';s.gameReason='Prisoner ตกอยู่ในความมืดและไม่มี Tile สำหรับ LAND';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
+  if(s.players.some(p=>p==null)){s.gameStatus='defeat';s.gameReason='Prisoner หายไปในความมืด';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
+  const reachableFromGate=gatesOnBoard.some(g=>{const seen=new Set([g]),q=[g];while(q.length){const at=q.shift();for(const d of exits(s.board[at])){const n=step(at,d);if(s.board[n]&&connected(s.board,at,n)&&!seen.has(n)){seen.add(n);q.push(n)}}}return s.players.every(p=>seen.has(p))});
+  if(!reachableFromGate){s.gameStatus='defeat';s.gameReason='ไม่มี Gate เดียวที่ Prisoners ทั้ง 4 สามารถเดินทางไปถึงร่วมกันได้';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
  }
  return null;
 }
@@ -213,13 +213,14 @@ function stay(s,rng,askBlock){
  const t=draw(s);
  if(t){if(t.type==='wax'){
    const adjacent=exits(here).map(d=>step(at,d)).filter(i=>s.board[i]&&connected(s.board,at,i));
-   if(adjacent.length){const target=adjacent[0],old=s.board[target];s.discardPile.push({...old,reason:'replaced-by-wax'});const rot=autoOrient('wax',0,rng||Math.random);s.board[target]=makeTile('wax',t.id,false);s.board[target].rot=rot===null?0:rot;note(s,'STAY จั่ว Wax Eater · แทนที่ '+label(target));const near=[];for(let m=0;m<N;m++)if(m!==target&&s.board[m]?.type==='wax'&&monsterRays(s,m).has(target))near.push(m);if(near.length)attack(s,near,rng,askBlock||null)}
+   if(adjacent.length){s.pendingReplacement={tile:t,candidates:adjacent,prisoner:who};s.phase='replace';note(s,'STAY จั่ว Wax Eater · เลือกแผ่นที่เชื่อมอยู่เพื่อแทนที่')}
    else s.discardPile.push({...t,reason:'no-connected-replacement'});
   }else s.discardPile.push({...t,reason:'stay-discard'});
  }
  if(here.crumbling){s.board[at]=makeTile('pit',here.id,false);note(s,'STAY บน Crumbling Tile · กลายเป็น Pit');fall(s,who,at)}
  discardDarkness(s,'หลัง STAY');relightAdjacent(s);checkEnd(s);return {ok:true};
 }
+function replaceWithWax(s,index,rng,askBlock){if(!s.pendingReplacement||!s.pendingReplacement.candidates.includes(index))return {ok:false,error:'เลือกแผ่นที่เชื่อมกับ Prisoner เพื่อแทนที่ด้วย Wax Eater'};const p=s.pendingReplacement,t=s.board[index];if(t)s.discardPile.push({...t,reason:'replaced-by-wax',discardedFrom:label(index)});s.board[index]=makeTile('wax',p.tile.id,false);s.pendingReplacement=null;s.phase='play';note(s,'Wax Eater แทนที่ '+label(index));const near=[];for(let m=0;m<N;m++)if(m!==index&&s.board[m]?.type==='wax'&&monsterRays(s,m).has(index))near.push(m);if(near.length)attack(s,near,rng,askBlock||null);discardDarkness(s,'หลังแทนที่ Wax Eater');relightAdjacent(s,askBlock);checkEnd(s);return {ok:true}}
 function passKey(s,from,to){
  if(!s.keys[from]||s.keys[to])return {ok:false,error:'การส่ง Key ต้องมีผู้ส่งที่ถือ Key และผู้รับที่ยังไม่มี Key'};
  if(!connected(s.board,s.players[from],s.players[to]))return {ok:false,error:'Prisoners ต้องอยู่ติดกันและเชื่อมด้วย Pathway'};
@@ -237,7 +238,7 @@ function endTurn(s,rng,askBlock){
  if(s.phase==='setup')return {ok:false,error:'ยังตั้งต้นไม่ครบ 4 Prisoners'};
  if(s.pendingScramble)return {ok:false,error:'ต้อง SCRAMBLE หลังถูก Wax Eater โจมตี'};
  const fallingNow=(s.pendingFalls||[s.pendingFall].filter(Boolean)).find(x=>x.prisoner===current(s));if(fallingNow&&(s.turnSerial||0)>=(fallingNow.readyTurnSerial||0))return {ok:false,error:'Prisoner ที่กำลัง FALL ต้อง LAND ก่อน'};
- if(s.pendingReplacement)return {ok:false,error:'ต้องวาง Wax Eater ที่จั่วได้ก่อน'};
+ if(s.pendingReplacement)return {ok:false,error:'ต้องเลือกแผ่นเพื่อแทนที่ด้วย Wax Eater ก่อน'};
  if(s.finalFlickersPending)return {ok:false,error:'ต้องเลือก Tile ที่จะทิ้งใน Final Flickers ก่อน'};
  if(!s.turnAction)return {ok:false,error:'ต้องเลือก MOVE หรือ STAY ก่อนจบเทิร์น'};
  if(s.moveAgainArmed)return {ok:false,error:'ใช้ MOVE เพิ่มจาก Nerve ให้เสร็จก่อนจบเทิร์น'};
@@ -256,6 +257,6 @@ function removeForFlicker(s,index){
 }
 function sustain(s){const r=spendNerve(s,'sustain');if(r.ok){s._sustained=true;s.flickerDoneThisTurn=true;s.finalFlickersPending=false;s.phase='play'}return r}
 function undoSnapshot(s){return clone(s)}
-const api={SIZE,N,DIRS,MASKS,CRUMBLING,LABELS,clone,exits,step,label,connected,fresh,makeTile,litSet,darkTiles,openDirections,orientations,autoOrient,fillOpen,startAt,monsterRays,attack,triggerForMove,checkEnd,fall,chooseFallAxis,landingSpaces,land,connectedMoves,legalEmptyMoves,move,stay,passKey,spendNerve,endTurn,removeForFlicker,sustain,discardDarkness,removeTile,draw,scramble,scrambleOptions,relightAdjacent};
+const api={SIZE,N,DIRS,MASKS,CRUMBLING,LABELS,clone,exits,step,label,connected,fresh,makeTile,litSet,darkTiles,openDirections,orientations,autoOrient,fillOpen,startAt,monsterRays,attack,triggerForMove,checkEnd,fall,chooseFallAxis,landingSpaces,land,connectedMoves,legalEmptyMoves,move,stay,passKey,spendNerve,endTurn,removeForFlicker,sustain,discardDarkness,removeTile,draw,scramble,scrambleOptions,relightAdjacent,replaceWithWax};
 root.NightCageEngine=api;
 })(typeof window!=='undefined'?window:globalThis);
