@@ -187,7 +187,7 @@ function legalEmptyMoves(s,who){
 function move(s,dest,rng,askBlock,charge){
  if(s.gameStatus||s.phase!=='play')return {ok:false,error:'เกมยังไม่อยู่ในขั้นตอน MOVE'};
  if(s.turnAction&&!s.moveAgainArmed)return {ok:false,error:'เทิร์นนี้ใช้ MOVE / STAY ไปแล้ว · ใช้ Nerve เพื่อ MOVE อีกครั้ง'};
- const who=current(s),from=s.players[who],wasLight=s.lights[who];
+ const who=current(s),from=s.players[who],wasLight=s.lights[who],random=rng||Math.random;
  if(from==null)return {ok:false,error:'Prisoner ยังไม่อยู่บนกระดาน'};
  const allowed=wasLight?connectedMoves(s,who):connectedMoves(s,who).concat(legalEmptyMoves(s,who));
  if(!allowed.includes(dest))return {ok:false,error:'เดินได้เฉพาะช่องติดกันที่เชื่อม Pathway และไม่มี Prisoner อื่น'};
@@ -196,17 +196,14 @@ function move(s,dest,rng,askBlock,charge){
  const old=s.board[from],destTile=s.board[dest];
  if(!wasLight&&!destTile&&!s.drawPile.length)return {ok:false,error:'LIGHTS OUT: Draw Stack หมด ไม่สามารถเปิดช่องใหม่ได้'};
  s.players[who]=dest;s.turnAction='move';s.moveAgainArmed=false;
- if(!wasLight&&!destTile){const t=draw(s);const d=exits(old).find(x=>step(from,x)===dest);t.rot=autoOrient(t.type,d,rng||Math.random)||0;s.board[dest]=t;note(s,'LIGHTS OUT · จั่วและวาง '+t.type+' ที่ '+label(dest))}s.lastAction={who,from,to:dest,kind:'move'};
- note(s,LABELS[who]+' MOVE '+label(from)+' → '+label(dest));
- const landedTile=s.board[dest];if(landedTile?.type==='key'&&!s.keys[who]){s.keys[who]=true;landedTile.keyCollected=true;note(s,LABELS[who]+' เก็บ Key ที่ '+label(dest))}
- if(old?.crumbling){s.board[from]=makeTile('pit',old.id,false);note(s,'Cr umbling Tile '+label(from)+' กลายเป็น Pit')}
- if(landedTile?.type==='pit'){const triggered=triggeredByMove(s,from,dest);fall(s,who,dest,triggered,rng,askBlock);discardDarkness(s,'หลังตก Pit');settleRelight(s,askBlock);checkEnd(s);return {ok:true,falling:true,events:triggered}}
- if(landedTile?.type==='wax'){const events=triggerForMove(s,who,dest,rng,askBlock,from);s.board[dest]=makeTile('pit',landedTile.id,false);s.pendingScramble={prisoner:who,from:dest,canFall:!!charge};s.phase='scramble';note(s,charge?'CHARGE · Wax Eater โจมตีแล้วกลายเป็น Pit · เลือก FALL หรือ SCRAMBLE':'LIGHTS OUT · Wax Eater โจมตีแล้วกลายเป็น Pit · ต้อง SCRAMBLE');discardDarkness(s,'หลัง Wax Eater');checkEnd(s);return {ok:true,events,charged:!!charge}}
- const events=triggerForMove(s,who,dest,rng,askBlock,from);
- if(s.lights[who])fillOpen(s,who,rng,askBlock);
- discardDarkness(s,'หลัง MOVE');
- settleRelight(s,askBlock);
- checkEnd(s);return {ok:true,events};
+ if(!wasLight&&!destTile){const t=draw(s);const d=exits(old).find(x=>step(from,x)===dest);t.rot=autoOrient(t.type,d,random)||0;s.board[dest]=t;note(s,'LIGHTS OUT · จั่วและวาง '+t.type+' ที่ '+label(dest))}
+ s.lastAction={who,from,to:dest,kind:'move'};note(s,LABELS[who]+' MOVE '+label(from)+' → '+label(dest));
+ const landedTile=s.board[dest],triggered=landedTile?.type==='pit'?[]:triggeredByMove(s,from,dest);
+ if(landedTile?.type==='key'&&!s.keys[who]){s.keys[who]=true;landedTile.keyCollected=true;note(s,LABELS[who]+' เก็บ Key ที่ '+label(dest))}
+ if(old?.crumbling){s.board[from]=makeTile('pit',old.id,false);note(s,'Crumbling Tile '+label(from)+' กลายเป็น Pit')}
+ if(landedTile?.type==='pit'){fall(s,who,dest,[],random,askBlock);settleRelight(s,askBlock,null,false,random);checkEnd(s);return {ok:true,falling:true,events:[]}}
+ if(landedTile?.type==='wax'){const events=attack(s,triggered,random,askBlock);s.board[dest]=makeTile('pit',landedTile.id,false);s.pendingScramble={prisoner:who,from:dest,canFall:false};s.phase='scramble';note(s,(charge&&wasLight?'CHARGE · ':'LIGHTS OUT · ')+'Wax Eater โจมตีแล้วกลายเป็น Pit · ต้อง SCRAMBLE');discardDarkness(s,'หลัง Wax Eater');checkEnd(s);return {ok:true,events,charged:!!(charge&&wasLight)}}
+ const events=attack(s,triggered,random,askBlock);settleRelight(s,askBlock,who,true,random);checkEnd(s);return {ok:true,events};
 }
 function collapseAfterStay(s,rng,askBlock){const p=s.pendingCollapse;if(!p)return {ok:false};const at=p.index,who=p.prisoner,here=s.board[at],triggered=triggeredByPosition(s,at);if(here?.crumbling)s.board[at]=makeTile('pit',here.id,false);s.pendingCollapse=null;fall(s,who,at,triggered,rng,askBlock);return {ok:true}}
 function stay(s,rng,askBlock){
