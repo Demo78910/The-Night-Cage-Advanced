@@ -1,0 +1,130 @@
+'use strict';
+const E=window.NightCageEngine, C=['🟡','🟣','🔴','🔵'], N=['เหลือง','ม่วง','แดง','ฟ้า'];
+let state,selected=14,selectedRotation=0,undos=[];try{undos=JSON.parse(localStorage.getItem('tnc-original-undo'))||[]}catch(e){undos=[]}
+try{state=JSON.parse(localStorage.getItem('tnc-original-v3'))||E.fresh()}catch(e){state=E.fresh()}
+if(!state||state.version!==3||!Array.isArray(state.board)||state.board.length!==36)state=E.fresh();
+if(state.ui){selected=state.ui.selected??14;selectedRotation=state.ui.selectedRotation||0}
+function save(){state.ui={selected,selectedRotation};try{localStorage.setItem('tnc-original-v3',JSON.stringify(state));localStorage.setItem('tnc-original-undo',JSON.stringify(undos.slice(-30)))}catch(e){const el=document.getElementById('bootError');el.style.display='block';el.textContent='บันทึกอัตโนมัติไม่สำเร็จ: '+e.message+' · อย่าปิดหน้านี้จนกว่าจะคัดลอกสถานะเกม'}}
+function snap(){undos.push(E.clone(state));if(undos.length>30)undos.shift()}
+function say(t){document.getElementById('message').textContent=t}
+function current(){return state.turn%4}
+function askBlock(p,m){return state.nerve[p]>0&&confirm(N[p]+' ถูก Wax Eater โจมตีจาก '+E.label(m)+'. ใช้ Nerve 1 เพื่อลดการทิ้งจาก 3 เหลือ 2 แผ่นหรือไม่?')}
+function tileSvg(t){
+ const dirs=E.exits(t);let x='<svg viewBox="0 0 100 100"><rect x="2" y="2" width="96" height="96" rx="10" fill="'+(t.type==='wax'?'#6f3342':t.type==='gate'?'#3b7055':t.type==='key'?'#725c2d':t.type==='pit'?'#111827':'#d7dce6')+'"/>';
+ dirs.forEach(d=>{let a=37,b=37,w=26,h=26;if(d===0){b=0;h=50}else if(d===1){a=50;w=50}else if(d===2){b=50;h=50}else{a=0;w=50}x+='<rect x="'+a+'" y="'+b+'" width="'+w+'" height="'+h+'" fill="'+(t.type==='pit'?'#374151':'#f1f5f9')+'"/>'});
+ x+='<rect x="37" y="37" width="26" height="26" rx="4" fill="'+(t.type==='pit'?'#374151':'#f1f5f9')+'"/>';
+ if(t.type==='start'){x='<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#18212e" stroke="#d6b76b" stroke-width="4"/><circle cx="50" cy="50" r="35" fill="#29384a" stroke="#e7d39a" stroke-width="2"/>';dirs.forEach(d=>{const p={0:'M50 4 L50 37',1:'M96 50 L63 50',2:'M50 96 L50 63',3:'M4 50 L37 50'};x+='<path d="'+p[d]+'" stroke="#f1e8cf" stroke-width="13" stroke-linecap="round"/>'});x+='<circle cx="50" cy="50" r="13" fill="#d7c18a"/><text x="50" y="57" text-anchor="middle" font-size="18" fill="#17202b">✦</text>';}else{const sym={gate:'🚪',key:t.keyCollected?'✓':'🔑',wax:'☠',pit:'○'}[t.type];if(sym)x+='<text x="50" y="62" text-anchor="middle" font-size="30" fill="#17202b">'+sym+'</text>';}
+ if(t.crumbling)x+='<path d="M18 18L28 25L23 34M82 18L72 25L77 34M18 82L28 75L23 66M82 82L72 75L77 66" stroke="#dc2626" stroke-width="3" fill="none"/>';
+ return x+'</svg>';
+}
+function legal(){
+ const who=current();
+ if(state.phase==='setup')return state.board.map((t,i)=>!t?i:null).filter(i=>i!==null);
+ if(state.phase==='flicker')return state.board.map((t,i)=>t?i:null).filter(i=>i!==null);
+ if(state.pendingScramble)return E.scrambleOptions(state);
+ if(state.pendingReplacement)return state.pendingReplacement.candidates;
+ if(state.pendingFall&&state.pendingFall.prisoner===who&&state.pendingFall.axis!==null&&state.pendingFall.readyTurnSerial<=state.turnSerial)return E.landingSpaces(state);
+ if(state.phase==='play'&&state.players[who]!=null){const a=E.connectedMoves(state,who);return state.lights[who]?a:a.concat(E.legalEmptyMoves(state,who))}
+ return [];
+}
+function pick(i){selected=i;render()}
+function startOriginalGame(){
+ if(state.sessionStarted&&!confirm('เริ่มเกมใหม่และแทนที่เกมปัจจุบัน?'))return;selectedRotation=0;
+ const n=state.controllers||1,owners=state.owners||[0,1,2,3],names=state.playerNames||['Player 1'];
+ snap();state=E.fresh(Math.random,n);state.sessionStarted=true;state.controllers=n;state.owners=owners;state.playerNames=names;selected=14;save();render();
+}
+function apply(){
+ if(state.gameStatus){say('เกมจบแล้ว · เริ่มเกมใหม่เพื่อเล่นอีกครั้ง');return}
+ snap();let r=null;
+ if(state.phase==='setup'){r=E.startAt(state,selected,Math.random,askBlock,selectedRotation);selectedRotation=0}
+ else if(state.pendingScramble)r=E.scramble(state,selected,Math.random,askBlock);
+ else if(state.pendingReplacement)r=E.replaceWithWax(state,selected,Math.random,askBlock);
+ else if(state.pendingFall&&state.pendingFall.prisoner===current()&&state.pendingFall.axis!==null)r=E.land(state,selected,Math.random,askBlock);
+ else if(state.phase==='flicker')r=E.removeForFlicker(state,selected);
+ else if(state.phase==='play'){const charge=state.board[selected]?.type==='wax'&&state.lights[who];if(charge&&!confirm('CHARGE เข้า Wax Eater ใช้ Nerve 1 และรับการโจมตีทันที ยืนยันหรือไม่?')){undos.pop();return}r=E.move(state,selected,Math.random,askBlock,charge)}
+ if(r&&!r.ok){undos.pop();say('⚠ '+r.error)}else say(state.log[0]||'ดำเนินการแล้ว');
+ save();render();
+}
+function stayTurn(){
+ snap();const who=current();
+ if(!state.lights[who]){if(!confirm('LIGHTS OUT: ใช้ Nerve 1 เพื่อ STAY หรือไม่?')){undos.pop();return}const a=E.spendNerve(state,'stay-lights-out');if(!a.ok){undos.pop();say(a.error);return}}
+ const r=E.stay(state,Math.random,askBlock);if(!r.ok){undos.pop();say(r.error)}else say('STAY เสร็จแล้ว · ตรวจ Pit / Darkness / Nerve');save();render();
+}
+function nextTurn(){snap();const r=E.endTurn(state,Math.random,askBlock);if(!r.ok){undos.pop();say(r.error)}else say(r.flicker?'FINAL FLICKERS · เลือก Tile ที่มีแสง 1 แผ่น':'เริ่มเทิร์น '+N[current()]);save();render()}
+function fallFromScramble(){snap();const r=E.fallFromScramble(state,Math.random,askBlock);if(!r.ok){undos.pop();say(r.error)}else say('เลือก FALL · Prisoner จะ LAND ในเทิร์นถัดไป');save();render()}
+function chooseFallAxis(a){snap();const r=E.chooseFallAxis(state,a);if(!r.ok){undos.pop();say(r.error)}else say('เลือกแนว '+(a==='row'?'แถว':'คอลัมน์')+' แล้ว · LAND เมื่อถึงเทิร์นถัดไป');save();render()}
+function moveAgain(){snap();const r=E.spendNerve(state,'move-again');if(!r.ok){undos.pop();say(r.error)}else say('ใช้ Nerve แล้ว · MOVE เพิ่มอีกครั้ง');save();render()}
+function sustain(){snap();const r=E.sustain(state);if(!r.ok){undos.pop();say(r.error)}else say('SUSTAIN สำเร็จ · ข้าม Final Flickers รอบนี้');save();render()}
+function passKey(){const a=Number(document.getElementById('keyFrom').value),b=Number(document.getElementById('keyTo').value);snap();const r=E.passKey(state,a,b);if(!r.ok){undos.pop();say(r.error)}else say('ส่ง Key สำเร็จ');save();render()}
+function undo(){if(!undos.length){say('ไม่มีประวัติให้ย้อน');return}state=undos.pop();if(state.ui){selected=state.ui.selected??14;selectedRotation=state.ui.selectedRotation||0}save();render()}
+function resetGame(){startOriginalGame()}
+function setControllerCount(v){state.controllers=Math.max(1,Math.min(4,Number(v)||1));state.playerNames=Array.from({length:state.controllers},(_,i)=>state.playerNames?.[i]||'Player '+(i+1));state.owners=state.controllers===1?[0,0,0,0]:state.controllers===2?[0,0,1,1]:state.controllers===3?[0,1,2,0]:[0,1,2,3];save();render()}
+function assignOwner(i,v){state.owners[i]=Number(v);save();render()}
+function changeNerve(){say('Nerve จะเพิ่มหรือลดอัตโนมัติตามการ STAY, Block, Charge และ Move Again')}
+function toggleKey(){say('Key จะได้รับอัตโนมัติเมื่อ Prisoner เดินเข้า Key Tile')}
+function toggleLight(){say('ระบบจัดการ LIGHTS OUT / RE-LIGHT อัตโนมัติ');render()}
+function adjust(){say('คลังไทล์ถูกล็อกตาม Standard Setup')}
+function chooseDraw(){say('ระบบจั่วอัตโนมัติเมื่อเปิด Pathway')}
+function drawNextTile(){say('ระบบจั่วไทล์อัตโนมัติ ไม่ต้องจั่วเอง')}
+function choose(){render()}
+function rotate(){if(state.phase!=='setup'){say('หมุนได้เฉพาะตอนวาง Start Tile');return}selectedRotation=(selectedRotation+1)%4;say('หมุน Start Tile เป็น '+(selectedRotation*90)+'°');render()}
+function setMode(){render()}
+function switchGameMode(){say('Original Standard เป็นโหมดหลัก · Advanced ปิดไว้เพื่อไม่ให้กติกาปะปน')}
+function previewAttack(){const t=state.board[selected];document.getElementById('attackInfo').textContent=t?.type==='wax'?'แนวโจมตี: '+Array.from(E.monsterRays(state,selected)).map(E.label).join(', '):'เลือกช่อง Wax Eater ก่อน'}
+function coachShowBoardHelp(){alert('Original Standard: MOVE 1 ช่องตาม Pathway · STAY รับ Nerve และทิ้ง 1 Tile · Crumbling กลายเป็น Pit ในเทิร์นถัดไป · Wax Eater โจมตี 4 ทิศและ Chain Reaction · Lights Out บังคับ MOVE · Draw Stack หมดเข้าสู่ Final Flickers')}
+function monsterGuide(){return '<div><b>Wax Eater</b><ul><li>โจมตี 4 ทิศตาม Pathway ที่ต่อเนื่อง และวนขอบกระดานได้</li><li>ถูกกระตุ้นเมื่อ Prisoner MOVE เข้าไป อยู่ใน หรือ MOVE ออกจากแนวโจมตี; ถ้าตก Pit จะกระตุ้นได้แต่ผู้ที่ตกจะหลบการโจมตี</li><li>ช่องว่างและ Pit หยุดแนวโจมตี; ถ้า Wax Eater ถูกโจมตีต่อเนื่องจะเกิด Chain Reaction</li><li>ผู้ถูกโจมตีทิ้ง Draw Stack 3 แผ่นและ LIGHTS OUT; ใช้ Nerve Block เพื่อลดเหลือ 2 แผ่น</li><li>เมื่อ Prisoner เข้า Wax Eater มันกลายเป็น Pit; จากนั้นต้อง SCRAMBLE ไปช่องติดกัน (CHARGE เลือก FALL ได้)</li></ul><b>LIGHTS OUT</b><ul><li>ต้อง MOVE ทุกเทิร์น; ถ้าเข้าไปช่องว่าง ให้จั่วเฉพาะช่องที่เดินเข้า และช่องที่เดินออกจะถูกทิ้งถ้าไม่มีแสงจาก Prisoner อื่น</li><li>เมื่ออยู่ติดกับ Prisoner ที่มีแสงผ่าน Pathway ที่เชื่อมกัน เทียนจะติดอีกครั้ง และเติมช่องเปิดเมื่อจบเทิร์น</li></ul><b>CRUMBLING</b><ul><li>มีเฉพาะ Start, Straight และ Key Tile</li><li>เมื่อ MOVE ออกจากแผ่น Crumbling แผ่นเดิมกลายเป็น Pit; ถ้า STAY บนแผ่นนั้นจะตก Pit</li></ul><b>PIT JUMP</b><ul><li>เลือกแนวแถวหรือคอลัมน์ตอนตก; เทิร์นถัดไปจั่ว Tile ไปลงช่องว่างที่ยังไม่มีแสงในแนวนั้น</li></ul><b>FINAL FLICKERS</b><ul><li>เมื่อ Draw Stack หมด หลังจบแต่ละเทิร์นต้องทิ้ง Tile ใดก็ได้ 1 แผ่น หรือใช้ Nerve Sustain เพื่อข้ามการทิ้งครั้งนั้น</li></ul></div>'}
+function coach(){
+ const who=current(),at=state.players[who],name=E.LABELS[who],moves=legal(),fall=(state.pendingFalls||[]).find(f=>f.prisoner===who),fallReady=!!fall&&fall.axis!==null&&(fall.readyTurnSerial||0)<=(state.turnSerial||0),fallWaiting=!!fall&&fall.axis!==null&&(fall.readyTurnSerial||0)>(state.turnSerial||0);
+ let title='ตาของ '+name,instruction='',details='';
+ const key=state.keys[who]?'ถือ Key แล้ว':'ยังไม่มี Key';
+ if(state.gameStatus){title=state.gameStatus==='victory'?'VICTORY · ชนะเกม':'DEFEAT · เกมจบแล้ว';instruction=state.gameReason||'เกมจบแล้ว';details='ระบบหยุดการกระทำทั้งหมดและเก็บสถานะเกมไว้แล้ว'}
+ else if(state.phase==='setup'){title='ตั้งต้น Prisoner '+name;instruction='เลือกช่องว่างใดก็ได้ที่ไม่มี Prisoner แล้วกดยืนยันเพื่อวาง Start Tile (มี 2 ทางออกและเป็น Crumbling)';details='ตั้งต้นทีละ 4 ตัว · Opening Stack = 8 แผ่น: T 4 · Four-way 2 · Straight 2แรก'}
+ else if(state.pendingReplacement){title='Wax Eater · เลือกแผ่นที่จะแทนที่';instruction='เลือก Tile ที่เชื่อมกับ Prisoner ปัจจุบันเพื่อแทนที่ด้วย Wax Eater';details='หลังแทนที่ '+(state.pendingCollapse?'Start / Straight / Key ที่กำลังยืนอยู่จะกลายเป็น Pit และ Prisoner จะ FALL':'ระบบจะตรวจแสงและทิ้ง Tile ที่มืด')}
+ else if(state.pendingScramble){title='Wax Eater กลายเป็น Pit · SCRAMBLE';instruction=state.pendingScramble.canFall?'เลือกช่องติดกันเพื่อ SCRAMBLE หรือกด FALL ลง Pit':'ต้องเลือกช่องติดกันเพื่อ SCRAMBLE ไปยัง Tile ที่มีอยู่หรือจั่ว Tile ใหม่';details='ช่องที่เลือกได้: '+(moves.map(E.label).join(', ')||'ไม่มี')+(state.pendingScramble.canFall?' · CHARGE อนุญาตให้เลือก FALL ได้':'')}
+ else if(fall&&fall.axis===null){title='PIT JUMP · เลือกแนว';instruction='เลือกแถวหรือคอลัมน์ของช่องที่ตก เพื่อกำหนดแนว LAND ในเทิร์นถัดไป';details='ตกที่ '+E.label(fall.pitIndex)+' · เลือกแนวตอนนี้ก่อนจบเทิร์น'}
+ else if(fallWaiting){title='PIT JUMP · รอเทิร์นถัดไป';instruction='เลือกแนวแล้ว · เมื่อถึงเทิร์นของ Prisoner นี้ ให้แตะช่องว่างที่ยังไม่มีแสงในแนวที่เลือก';details='แนว '+(fall.axis==='row'?'แถว ':'คอลัมน์ ')+(fall.line+1)+' · Draw Stack '+state.drawPile.length}
+ else if(fallReady){title='PIT JUMP · LAND';instruction='เลือกช่องว่างที่ยังไม่มีแสงในแถวหรือคอลัมน์ที่เลือก แล้วกดยืนยันเพื่อจั่ว Tile ลงจุด LAND';details='ช่อง LAND ที่เลือกได้: '+moves.map(E.label).join(', ')}
+ else if(state.phase==='flicker'){title='FINAL FLICKERS';instruction='เลือก Tile ใดก็ได้บนกระดาน 1 แผ่นเพื่อทิ้ง หรือใช้ Nerve Sustain เพื่อข้ามการทิ้งครั้งนี้';details='อย่าเลือก Tile ที่มี Prisoner เว้นแต่ตั้งใจให้ตก Pit (Draw Stack หมดแล้วจึง LAND ไม่ได้)'}
+ else if(state.moveAgainArmed){title='MOVE AGAIN · เลือกการกระทำเพิ่ม';instruction='ใช้การกระทำเพิ่มที่จ่าย Nerve ไปแล้ว: เลือก MOVE หรือ STAY';details='Nerve คงเหลือ '+state.nerve[who]+' · '+key}
+ else if(state.turnAction){title='การกระทำเสร็จแล้ว';instruction='กดเทิร์นถัดไปเพื่อส่งต่อ หรือใช้ Nerve · Move Again หากต้องการทำ MOVE / STAY เพิ่ม';details='การกระทำล่าสุด: '+state.turnAction.toUpperCase()+' · Nerve '+state.nerve[who]+' · '+key}
+ else if(!state.lights[who]){title='LIGHTS OUT · ต้อง MOVE';instruction='เทียนดับจึงต้อง MOVE ทุกเทิร์น; หากเดินเข้าช่องว่าง ระบบจะจั่ว Tile ให้ช่องนั้นโดยอัตโนมัติ';details='ช่อง MOVE ที่เลือกได้: '+moves.map(E.label).join(', ')+' · Nerve '+state.nerve[who]+(moves.length?'':' · ไม่มีทางเดินให้ MOVE')}
+ else{title='ตาของ '+name+' · เลือก MOVE หรือ STAY';instruction='แตะช่องที่ไฮไลต์เพื่อ MOVE หนึ่งช่อง หรือกด STAY เพื่อทิ้ง Tile 1 แผ่นและรับ Nerve 1';details='ช่อง MOVE ที่เลือกได้: '+moves.map(E.label).join(', ')+' · '+key+' · Nerve '+state.nerve[who]}
+ details+='<br><b>ตำแหน่ง:</b> '+(at===null?'กำลังตก Pit / ยังไม่ LAND':E.label(at))+'<br><b>Draw Stack:</b> '+state.drawPile.length+' · <b>Discard:</b> '+state.discardPile.length;
+ if(state.finalFlickers)details+='<br><b>FINAL FLICKERS:</b> เริ่มแล้ว';
+ document.getElementById('coachTitle').textContent=title;
+ document.getElementById('coachInstruction').textContent=instruction;
+ document.getElementById('coachDetails').innerHTML=details;
+ document.getElementById('coachStatus').textContent=state.gameStatus?'GAME OVER':state.phase==='setup'?'SETUP':state.phase==='flicker'?'FINAL FLICKERS':state.pendingScramble?'SCRAMBLE':state.pendingReplacement?'REPLACE':fall?'PIT JUMP':'TURN';
+}
+function render(){
+ const board=document.getElementById('board'),moves=new Set(legal()),lit=E.litSet(state);board.innerHTML='';
+ for(let i=0;i<36;i++){const t=state.board[i],ps=state.players.map((p,j)=>p===i?j:null).filter(j=>j!==null),b=document.createElement('button');b.className='cell'+(selected===i?' sel':'')+(moves.has(i)?' legal':'');b.type='button';b.innerHTML='<small>'+E.label(i)+'</small>'+(t?tileSvg(t):'')+ps.map(j=>'<span class="piece" style="color:'+['#fde047','#c4b5fd','#f87171','#60a5fa'][j]+'">●</span>').join('')+(ps.length?'<span style="position:absolute;right:2px;bottom:1px;font-size:9px;background:#111827;padding:1px 3px">'+ps.map(j=>j+1).join('/')+'</span>':'');b.onclick=()=>pick(i);board.appendChild(b)}
+ document.getElementById('turnTitle').textContent=state.phase==='setup'?'SETUP '+(state.setupIndex+1)+'/4':'TURN '+N[current()];
+ document.getElementById('round').textContent='Draw '+state.drawPile.length+' · Discard '+state.discardPile.length;
+ document.getElementById('drawCount').textContent=state.drawPile.length;document.getElementById('discardCount').textContent=state.discardPile.length;
+ document.getElementById('drawnTileNotice').textContent=state.phase==='setup'?'วาง Start Tile ตามลำดับ':state.finalFlickers?'Final Flickers · ไม่มีการจั่วใหม่':'ระบบจั่วอัตโนมัติ';
+ ['topModes','tilePicker','tileControls','tabPlace','tabMove','tabRemove','moveHelp','legacyTilePanel','legacyDrawPanel','inventoryPanel','manualStatsControls','manualLightControl','normalBtn','advancedBtn'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none'});
+ const who=current(),activeFall=(state.pendingFalls||[]).find(f=>f.prisoner===who),fallAxisNeeded=!!activeFall&&activeFall.axis===null,fallReady=!!activeFall&&activeFall.axis!==null&&(activeFall.readyTurnSerial||0)<=(state.turnSerial||0),fallWaiting=!!activeFall&&activeFall.axis!==null&&(activeFall.readyTurnSerial||0)>(state.turnSerial||0);
+ document.getElementById('rotateStart').style.display=state.phase==='setup'?'inline-flex':'none';document.getElementById('fallChoice').style.display=state.pendingScramble?.canFall?'inline-flex':'none';document.getElementById('chooseRow').style.display=fallAxisNeeded?'inline-flex':'none';document.getElementById('chooseCol').style.display=fallAxisNeeded?'inline-flex':'none';
+ document.getElementById('moveAgainButton').style.display=state.phase==='play'&&state.turnAction&&['move','stay'].includes(state.turnAction)&&!state.moveAgainArmed&&state.nerve[who]>0&&state.players[who]!==null&&!state.pendingScramble&&!state.pendingReplacement&&!state.pendingCollapse?'inline-flex':'none';
+ document.getElementById('sustainButton').style.display=state.phase==='flicker'&&state.nerve[who]>0?'inline-flex':'none';document.getElementById('passKeyButton').style.display=state.phase==='play'&&state.keys.some(Boolean)&&!state.pendingScramble&&!state.pendingReplacement?'inline-flex':'none';
+ document.getElementById('stayButton').style.display=state.phase==='play'&&(!state.turnAction||state.moveAgainArmed)&&state.players[who]!==null&&!state.pendingScramble&&!state.pendingReplacement&&!state.pendingCollapse&&(state.lights[who]||state.nerve[who]>0)?'inline-flex':'none';
+ document.getElementById('nextTurnButton').style.display=state.phase==='play'&&!!state.turnAction&&!state.moveAgainArmed&&!state.pendingScramble&&!state.pendingReplacement&&!state.pendingCollapse&&(!activeFall||(activeFall.axis!==null&&(activeFall.readyTurnSerial||0)>(state.turnSerial||0)))?'inline-flex':'none';
+ document.getElementById('simpleGuide').textContent=state.gameStatus?'เกมจบแล้ว':state.phase==='setup'?'เลือกช่องว่างเพื่อวาง Start Tile · หมุน '+(selectedRotation*90)+'°':state.pendingReplacement?'เลือก Tile เพื่อแทนที่ด้วย Wax Eater':state.pendingScramble?'เลือกช่อง SCRAMBLE หรือ FALL ถ้า CHARGE':fallAxisNeeded?'เลือกแถวหรือคอลัมน์สำหรับ Pit Jump':fallReady?'เลือกช่องว่างที่ยังไม่มีแสงเพื่อ LAND':fallWaiting?'เลือกแนวแล้ว · รอเทิร์นถัดไป':state.phase==='flicker'?'เลือก Tile ใดก็ได้ 1 แผ่น หรือใช้ Nerve Sustain':state.moveAgainArmed?'เลือก MOVE หรือ STAY เพิ่มอีกครั้ง':state.turnAction?'การกระทำเสร็จแล้ว · ใช้ Move Again หรือจบเทิร์น':!state.lights[who]?'LIGHTS OUT · ต้อง MOVE ทุกเทิร์น':'เลือก MOVE หรือ STAY';
+ document.getElementById('drawnTileNotice').textContent=state.phase==='setup'?'Opening Stack '+(2*(state.controllers||1))+' แผ่น · วาง Start Tile ทีละ Prisoner':state.pendingScramble?'Wax Eater กลายเป็น Pit · ต้อง SCRAMBLE':state.pendingReplacement?'รอแทนที่ Tile ด้วย Wax Eater':fallReady?'LAND ในช่องว่างที่ยังไม่มีแสง':state.finalFlickers?'FINAL FLICKERS · ไม่มีการจั่วใหม่':'จั่วอัตโนมัติเมื่อมี Pathway เปิด';
+ document.getElementById('mainConfirm').textContent=state.phase==='setup'?'✓ วาง Start Tile':fallReady?'✓ LAND':state.pendingScramble?'✓ SCRAMBLE':state.pendingReplacement?'✓ แทนที่ Wax Eater':state.phase==='flicker'?'✓ ทิ้ง Tile':'✓ MOVE';
+ document.getElementById('mainConfirm').disabled=!!state.gameStatus||!moves.has(selected);
+ document.getElementById('phaseControls').style.display=state.gameStatus?'none':'block';
+ document.getElementById('keyFrom').innerHTML=state.players.map((p,i)=>'<option value="'+i+'">'+N[i]+' '+(state.keys[i]?'🔑':'')+'</option>').join('');
+ document.getElementById('keyTo').innerHTML=state.players.map((p,i)=>'<option value="'+i+'">'+N[i]+' '+(state.keys[i]?'🔑':'')+'</option>').join('');
+ document.getElementById('stats').innerHTML=state.players.map((p,i)=>'<div class="stat"><b>'+C[i]+' '+N[i]+'</b><br>'+(p===null?'กำลังตก / ยังไม่เริ่ม':E.label(p))+' · '+(state.lights[i]?'🕯 Lit':'🌑 Lights Out')+'<br>'+(state.keys[i]?'🔑 มี Key':'ไม่มี Key')+' · Nerve '+state.nerve[i]+'</div>').join('');
+ document.getElementById('history').innerHTML=state.log.slice(0,14).map(x=>'<div style="padding:5px 0;border-bottom:1px solid #374151;font-size:12px">'+x+'</div>').join('');
+ document.getElementById('controllerCount').value=state.controllers||1;
+ document.getElementById('controllerSetup').innerHTML=state.owners.map((v,i)=>'<div class="row" style="margin:5px 0"><span>'+N[i]+'</span><select onchange="assignOwner('+i+',this.value)">'+state.playerNames.map((n,j)=>'<option value="'+j+'" '+(v===j?'selected':'')+'>'+n+'</option>').join('')+'</select></div>').join('')+(state.controllers===3?'<small>Prisoner 4 ใช้ Shared Marker · ผู้ควบคุมจะหมุนตามเข็มนาฬิกาหลังจบเทิร์นที่ 4</small>':'');
+ const counts={};state.drawPile.concat(state.discardPile,state.board.filter(Boolean)).forEach(t=>counts[t.type]=(counts[t.type]||0)+1);
+ document.getElementById('inventory').innerHTML=['key','wax','gate','straight','tee','cross'].map(k=>'<div class="row"><span>'+({key:'Key',wax:'Wax Eater',gate:'Gate',straight:'Straight',tee:'T',cross:'Four-way'})[k]+'</span><b>'+(counts[k]||0)+'</b></div>').join('');
+ document.getElementById('light').checked=state.lights[current()];
+ document.getElementById('modeDescription').textContent='ORIGINAL STANDARD · 4 PRISONERS · 6×6 · Solo Game Master';document.getElementById('modeLabel').textContent='Original Standard · ระบบจัดการกติกาและสถานะเกม';
+ coach();save();
+}
+try{render()}catch(e){const el=document.getElementById('bootError');el.style.display='block';el.textContent='Game Master error: '+e.message;console.error(e)}
