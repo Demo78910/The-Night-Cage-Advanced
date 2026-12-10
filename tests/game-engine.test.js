@@ -60,7 +60,7 @@ test('Moving out of a Wax Eater line triggers the Monster but lets the moving Pr
  assert.equal(r.ok,true);assert.equal(s.lights[0],true);assert.equal(s.lights[1],false);
 });
 test('Falling into a Pit triggers a Wax Eater but avoids its hit',()=>{
- const s=playState();s.board[0]=tile('wax','W');s.board[1]=tile('straight','A',1);s.board[2]=tile('pit','P');s.board[3]=tile('straight','B',1);s.players[0]=1;s.players[1]=3;
+ const s=playState();s.board[0]=tile('wax','W');s.board[1]=tile('straight','A',1);s.board[2]=tile('pit','P');s.board[5]=tile('straight','B',1);s.players[0]=1;s.players[1]=5;
  const r=E.move(s,2,seeded(),()=>false,false);
  assert.equal(r.ok,true);assert.equal(r.falling,true);assert.equal(s.players[0],null);assert.equal(s.lights[0],true);assert.equal(s.lights[1],false);
 });
@@ -86,5 +86,5 @@ test('STAY on a Crumbling Tile resolves Wax replacement before collapsing and fa
  assert.equal(E.stay(s,seeded(),()=>false).ok,true);
  assert.ok(s.pendingReplacement);assert.ok(s.pendingCollapse);assert.equal(s.players[0],7);
  assert.equal(E.replaceWithWax(s,8,seeded(),()=>false).ok,true);
- assert.equal(s.board[8].type,'wax');assert.equal(s.players[0],null);assert.equal(s.pendingFalls.length,1);
+ assert.equal(s.board[8],null);assert.equal(s.discardPile.some(t=>t.type==='wax'),true);assert.equal(s.players[0],null);assert.equal(s.pendingFalls.length,1);
 });
