@@ -126,6 +126,7 @@ function checkEnd(s){
  const readyFall=(s.pendingFalls||[]).find(f=>f.prisoner===current(s)&&(f.readyTurnSerial||0)<=(s.turnSerial||0));if(readyFall&&(!s.drawPile.length||!landingSpaces(s).length)){s.gameStatus='defeat';s.gameReason=!s.drawPile.length?'Prisoner ตก Pit แต่ไม่มี Tile ให้ LAND':'ไม่มีช่องว่างที่ยังไม่มีแสงให้ LAND ในแนว Pit Jump';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
  if((s.pendingFalls||[]).length&&!s.drawPile.length){s.gameStatus='defeat';s.gameReason='Prisoner ตก Pit แต่ไม่มี Tile เหลือให้ LAND';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
  if(s.pendingScramble&&!s.pendingScramble.canFall&&!scrambleOptions(s).length){s.gameStatus='defeat';s.gameReason='ไม่มีช่องติดกันหรือ Tile เหลือสำหรับ SCRAMBLE';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
+ if(s.phase==='play'&&!s.turnAction&&!s.pendingScramble&&!s.pendingReplacement&&!s.pendingCollapse){const who=current(s);if(s.players[who]!=null&&!s.lights[who]&&s.nerve[who]===0&&!connectedMoves(s,who).length&&!legalEmptyMoves(s,who).length){s.gameStatus='defeat';s.gameReason=LABELS[who]+' อยู่ใน LIGHTS OUT และไม่มีทางเดินหรือ Nerve ให้ MOVE / STAY';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}}
  if(s.keys.every(Boolean)&&s.players.every(p=>p!=null)&&s.players.every(p=>s.board[p]?.type==='gate')&&s.players.every(p=>p===s.players[0])){
   s.gameStatus='victory';s.gameReason='Prisoners ทั้ง 4 มี Key และรวมกันบน Gate เดียว';note(s,'VICTORY · '+s.gameReason);return 'victory';
  }
