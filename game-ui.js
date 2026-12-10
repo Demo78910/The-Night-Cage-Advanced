@@ -91,6 +91,7 @@ function render(){
  document.getElementById('drawCount').textContent=state.drawPile.length;document.getElementById('discardCount').textContent=state.discardPile.length;
  document.getElementById('drawnTileNotice').textContent=state.phase==='setup'?'วาง Start Tile ตามลำดับ':state.finalFlickers?'Final Flickers · ไม่มีการจั่วใหม่':'ระบบจั่วอัตโนมัติ';
  document.getElementById('tilePicker').style.display='none';document.getElementById('tileControls').style.display='none';document.getElementById('tabPlace').style.display='none';document.getElementById('tabRemove').style.display='none';document.getElementById('tabMove').className='active';
+ document.getElementById('fallChoice').style.display=state.pendingScramble?.canFall?'inline-flex':'none';
  document.getElementById('simpleGuide').textContent=state.phase==='setup'?'แตะช่องว่างเพื่อเลือก Start Tile · หมุน '+(selectedRotation*90)+'°':state.pendingFall?'Pit Jump / LAND':state.phase==='flicker'?'เลือก Tile ที่ต้องทิ้ง 1 แผ่น':state.pendingScramble?'เลือกช่อง SCRAMBLE':'แตะช่องที่ไฮไลต์เพื่อเลือก MOVE';
  document.getElementById('mainConfirm').textContent=state.phase==='setup'?'✓ วาง Start Tile':state.pendingFall&&state.pendingFall.prisoner===current()?'✓ LAND':state.pendingScramble?'✓ SCRAMBLE':state.pendingReplacement?'✓ แทนที่ Wax Eater':state.phase==='flicker'?'✓ ทิ้ง Tile':'✓ MOVE';
  document.getElementById('mainConfirm').disabled=!!state.gameStatus;
