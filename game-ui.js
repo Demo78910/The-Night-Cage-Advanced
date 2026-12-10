@@ -21,6 +21,7 @@ function legal(){
  if(state.phase==='setup')return state.board.map((t,i)=>!t?i:null).filter(i=>i!==null);
  if(state.phase==='flicker')return state.board.map((t,i)=>t?i:null).filter(i=>i!==null);
  if(state.pendingScramble)return E.scrambleOptions(state);
+ if(state.pendingReplacement)return state.pendingReplacement.candidates;
  if(state.pendingFall&&state.pendingFall.prisoner===who&&state.pendingFall.axis!==null&&state.pendingFall.readyTurnSerial<=state.turnSerial)return E.landingSpaces(state);
  if(state.phase==='play'&&state.players[who]!=null){const a=E.connectedMoves(state,who);return state.lights[who]?a:a.concat(E.legalEmptyMoves(state,who))}
  return [];
@@ -36,6 +37,7 @@ function apply(){
  snap();let r=null;
  if(state.phase==='setup')r=E.startAt(state,selected,Math.random,askBlock);
  else if(state.pendingScramble)r=E.scramble(state,selected,Math.random,askBlock);
+ else if(state.pendingReplacement)r=E.replaceWithWax(state,selected,Math.random,askBlock);
  else if(state.pendingFall&&state.pendingFall.prisoner===current()&&state.pendingFall.axis!==null)r=E.land(state,selected,Math.random,askBlock);
  else if(state.phase==='flicker')r=E.removeForFlicker(state,selected);
  else if(state.phase==='play'){const wax=state.board[selected]?.type==='wax';if(wax&&!confirm('CHARGE เข้า Wax Eater ใช้ Nerve 1 และรับการโจมตีทันที ยืนยันหรือไม่?')){undos.pop();return}r=E.move(state,selected,Math.random,askBlock,wax)}
@@ -56,7 +58,7 @@ function undo(){if(!undos.length){say('ไม่มีประวัติใ�
 function resetGame(){startOriginalGame()}
 function setControllerCount(v){state.controllers=Math.max(1,Math.min(4,Number(v)||1));state.playerNames=Array.from({length:state.controllers},(_,i)=>state.playerNames?.[i]||'Player '+(i+1));save();render()}
 function assignOwner(i,v){state.owners[i]=Number(v);save();render()}
-function changeNerve(d){const p=current();state.nerve[p]=Math.max(0,Math.min(2,state.nerve[p]+d));save();render()}
+function changeNerve(){say('Nerve จะเพิ่มหรือลดอัตโนมัติตามการ STAY, Block, Charge และ Move Again')}
 function toggleKey(){say('Key จะได้รับอัตโนมัติเมื่อ Prisoner เดินเข้า Key Tile')}
 function toggleLight(){say('ระบบจัดการ LIGHTS OUT / RE-LIGHT อัตโนมัติ');render()}
 function adjust(){say('คลังไทล์ถูกล็อกตาม Standard Setup')}
@@ -73,6 +75,7 @@ function coach(){
  const title=document.getElementById('coachTitle'),inst=document.getElementById('coachInstruction'),detail=document.getElementById('coachDetails'),who=current(),at=state.players[who];
  if(state.gameStatus){title.textContent=state.gameStatus==='victory'?'🏆 ESCAPED THE NIGHT CAGE':'☠ THE NIGHT CAGE HAS WON';inst.textContent=state.gameReason;detail.textContent='เกมสิ้นสุดแล้ว · เริ่มเกมใหม่ได้เมื่อต้องการ';return}
  if(state.phase==='setup'){title.textContent='ตั้งต้น Prisoner '+(state.setupIndex+1)+' / 4';inst.textContent='แตะช่องว่างแล้วกดยืนยันเพื่อวาง Start Tile ระบบจั่วและวางทางเริ่มต้นให้อัตโนมัติ';detail.textContent='Start Tile เป็น 4-way และ Crumbling · Draw Stack '+state.drawPile.length;return}
+ if(state.pendingReplacement){title.textContent='STAY · เลือกแผ่นแทนที่ด้วย Wax Eater';inst.textContent='เลือก Tile ที่เชื่อมต่อกับ Prisoner เพื่อแทนที่ด้วย Wax Eater';detail.textContent='ตัวเลือก: '+state.pendingReplacement.candidates.map(E.label).join(', ');return}
  if(state.pendingScramble){title.textContent='SCRAMBLE · หนีจาก Wax Eater';inst.textContent='เลือกช่องติดกันที่มีทางเชื่อมเพื่อหนีหลังถูกโจมตี';detail.textContent='ช่องที่เลือกได้: '+E.scrambleOptions(state).map(E.label).join(', ');return}
  if(state.pendingFall&&state.pendingFall.prisoner===who){title.textContent=state.pendingFall.axis===null?'FALLING · เลือกแนว':'FALLING · LAND';inst.textContent=state.pendingFall.axis===null?'เลือกแถวหรือคอลัมน์ที่ตัดผ่าน Pit':'แตะช่องว่างในแนวที่เลือกเพื่อ LAND';detail.textContent='ช่อง LAND: '+E.landingSpaces(state).map(E.label).join(', ')+' · Draw '+state.drawPile.length;return}
  if(state.phase==='flicker'){title.textContent='FINAL FLICKERS';inst.textContent='เลือกไทล์ที่มีแสง 1 แผ่นเพื่อนำออก หรือใช้ Nerve เพื่อ Sustain';detail.textContent='สามารถเลือกไทล์ที่มี Prisoner อยู่ได้หากจำเป็น';return}
@@ -89,7 +92,7 @@ function render(){
  document.getElementById('drawnTileNotice').textContent=state.phase==='setup'?'วาง Start Tile ตามลำดับ':state.finalFlickers?'Final Flickers · ไม่มีการจั่วใหม่':'ระบบจั่วอัตโนมัติ';
  document.getElementById('tilePicker').style.display='none';document.getElementById('tileControls').style.display='none';document.getElementById('tabPlace').style.display='none';document.getElementById('tabRemove').style.display='none';document.getElementById('tabMove').className='active';
  document.getElementById('simpleGuide').textContent=state.phase==='setup'?'แตะช่องว่างเพื่อเลือก Start Tile':state.pendingFall?'Pit Jump / LAND':state.phase==='flicker'?'เลือก Tile ที่ต้องทิ้ง 1 แผ่น':state.pendingScramble?'เลือกช่อง SCRAMBLE':'แตะช่องที่ไฮไลต์เพื่อเลือก MOVE';
- document.getElementById('mainConfirm').textContent=state.phase==='setup'?'✓ วาง Start Tile':state.pendingFall&&state.pendingFall.prisoner===current()?'✓ LAND':state.pendingScramble?'✓ SCRAMBLE':state.phase==='flicker'?'✓ ทิ้ง Tile':'✓ MOVE';
+ document.getElementById('mainConfirm').textContent=state.phase==='setup'?'✓ วาง Start Tile':state.pendingFall&&state.pendingFall.prisoner===current()?'✓ LAND':state.pendingScramble?'✓ SCRAMBLE':state.pendingReplacement?'✓ แทนที่ Wax Eater':state.phase==='flicker'?'✓ ทิ้ง Tile':'✓ MOVE';
  document.getElementById('mainConfirm').disabled=!!state.gameStatus;
  document.getElementById('phaseControls').style.display=state.gameStatus?'none':'block';
  document.getElementById('keyFrom').innerHTML=state.players.map((p,i)=>'<option value="'+i+'">'+N[i]+' '+(state.keys[i]?'🔑':'')+'</option>').join('');
