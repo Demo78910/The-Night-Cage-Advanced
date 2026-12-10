@@ -35,7 +35,7 @@ test('Game Master UI boots, starts a session and completes all four Start Tile p
  const document={getElementById(id){if(!elements.has(id))elements.set(id,makeElement());return elements.get(id)},createElement(){return makeElement()}};
  const store=new Map(),localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))};
  const fakeMath=Object.create(Math);fakeMath.random=()=>0.31;
- const build=()=>new Function('window','document','localStorage','confirm','alert','Math',source+';return {startOriginalGame,pick,apply,rotate,undo,getState:()=>state,getSelected:()=>selected};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
+ const build=()=>new Function('window','document','localStorage','confirm','alert','Math',source+';return {startOriginalGame,pick,apply,rotate,undo,chooseDraw,getState:()=>state,getSelected:()=>selected};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
  let app=build();app.startOriginalGame();app.pick(0);app.rotate();app.apply();
  for(const p of [9,27,18]){app.pick(p);app.apply()}
  const s=app.getState();
