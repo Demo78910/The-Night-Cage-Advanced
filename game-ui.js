@@ -56,7 +56,7 @@ function sustain(){snap();const r=E.sustain(state);if(!r.ok){undos.pop();say(r.e
 function passKey(){const a=Number(document.getElementById('keyFrom').value),b=Number(document.getElementById('keyTo').value);snap();const r=E.passKey(state,a,b);if(!r.ok){undos.pop();say(r.error)}else say('ส่ง Key สำเร็จ');save();render()}
 function undo(){if(!undos.length){say('ไม่มีประวัติให้ย้อน');return}state=undos.pop();save();render()}
 function resetGame(){startOriginalGame()}
-function setControllerCount(v){state.controllers=Math.max(1,Math.min(4,Number(v)||1));state.playerNames=Array.from({length:state.controllers},(_,i)=>state.playerNames?.[i]||'Player '+(i+1));save();render()}
+function setControllerCount(v){state.controllers=Math.max(1,Math.min(4,Number(v)||1));state.playerNames=Array.from({length:state.controllers},(_,i)=>state.playerNames?.[i]||'Player '+(i+1));state.owners=state.controllers===1?[0,0,0,0]:state.controllers===2?[0,0,1,1]:state.controllers===3?[0,1,2,0]:[0,1,2,3];save();render()}
 function assignOwner(i,v){state.owners[i]=Number(v);save();render()}
 function changeNerve(){say('Nerve จะเพิ่มหรือลดอัตโนมัติตามการ STAY, Block, Charge และ Move Again')}
 function toggleKey(){say('Key จะได้รับอัตโนมัติเมื่อ Prisoner เดินเข้า Key Tile')}
