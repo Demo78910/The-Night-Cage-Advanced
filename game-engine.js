@@ -194,15 +194,12 @@ function move(s,dest,rng,askBlock,charge){
  note(s,LABELS[who]+' MOVE '+label(from)+' → '+label(dest));
  const landedTile=s.board[dest];if(landedTile?.type==='key'&&!s.keys[who]){s.keys[who]=true;landedTile.keyCollected=true;note(s,LABELS[who]+' เก็บ Key ที่ '+label(dest))}
  if(old?.crumbling){s.board[from]=makeTile('pit',old.id,false);note(s,'Cr umbling Tile '+label(from)+' กลายเป็น Pit')}
- if(destTile?.type==='pit'){fall(s,who,dest);discardDarkness(s,'หลังตก Pit');return {ok:true,falling:true}}
- if(destTile?.type==='wax'){const events=triggerForMove(s,who,dest,rng,askBlock);note(s,'CHARGE เข้า Wax Eater · โจมตีทันทีและ LIGHTS OUT');discardDarkness(s,'หลัง CHARGE');checkEnd(s);return {ok:true,events,charged:true}}
+ if(landedTile?.type==='pit'){fall(s,who,dest);discardDarkness(s,'หลังตก Pit');return {ok:true,falling:true}}
+ if(landedTile?.type==='wax'){const events=triggerForMove(s,who,dest,rng,askBlock);if(!wasLight&&!destTile){s.pendingScramble={prisoner:who,from:dest};s.phase='scramble';note(s,'LIGHTS OUT MOVE พบ Wax Eater · โจมตีแล้วต้อง SCRAMBLE')}else note(s,'CHARGE เข้า Wax Eater · โจมตีทันทีและ LIGHTS OUT');discardDarkness(s,'หลัง Wax Eater');relightAdjacent(s,askBlock);checkEnd(s);return {ok:true,events,charged:!!destTile}}
  const events=triggerForMove(s,who,dest,rng,askBlock);
  discardDarkness(s,'หลัง MOVE');
  relightAdjacent(s,askBlock);
- if(s.lights[who])fillOpen(s,who,rng);else{
-  // A lights-out prisoner reveals only the tile they enter; do not illuminate adjacent passages.
-  
- }
+ if(s.lights[who])fillOpen(s,who,rng,askBlock);
  checkEnd(s);return {ok:true,events};
 }
 function stay(s,rng,askBlock){
