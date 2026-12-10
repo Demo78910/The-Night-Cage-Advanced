@@ -3,7 +3,7 @@ const E=window.NightCageEngine, C=['🟡','🟣','🔴','🔵'], N=['เหล�
 let state,selected=14,selectedRotation=0,undos=[];try{undos=JSON.parse(localStorage.getItem('tnc-original-undo'))||[]}catch(e){undos=[]}
 try{state=JSON.parse(localStorage.getItem('tnc-original-v3'))||E.fresh()}catch(e){state=E.fresh()}
 if(!state||state.version!==3||!Array.isArray(state.board)||state.board.length!==36)state=E.fresh();
-function save(){localStorage.setItem('tnc-original-v3',JSON.stringify(state));localStorage.setItem('tnc-original-undo',JSON.stringify(undos.slice(-30)))}
+function save(){state.ui={selected,mode,kind,rotation,pending,selectedRotation};try{localStorage.setItem('tnc-original-v3',JSON.stringify(state));localStorage.setItem('tnc-original-undo',JSON.stringify(undos.slice(-30)))}catch(e){const el=document.getElementById('bootError');el.style.display='block';el.textContent='บันทึกอัตโนมัติไม่สำเร็จ: '+e.message+' · อย่าปิดหน้านี้จนกว่าจะคัดลอกสถานะเกม'}}
 function snap(){undos.push(E.clone(state));if(undos.length>30)undos.shift()}
 function say(t){document.getElementById('message').textContent=t}
 function current(){return state.turn%4}
