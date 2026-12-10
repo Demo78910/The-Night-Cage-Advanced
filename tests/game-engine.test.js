@@ -36,8 +36,8 @@ test('Game Master UI boots, starts a session and completes all four Start Tile p
  const store=new Map(),localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))};
  const fakeMath=Object.create(Math);fakeMath.random=()=>0.31;
  const build=()=>new Function('window','document','localStorage','confirm','alert','Math',source+';return {startOriginalGame,pick,apply,rotate,undo,chooseDraw,getState:()=>state,getSelected:()=>selected};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
- let app=build();app.startOriginalGame();app.pick(0);app.rotate();app.apply();
- for(const p of [9,27,18]){app.pick(p);app.apply()}
+ let app=build();app.startOriginalGame();const resolveDraws=()=>{let guard=0;while(app.getState().pendingManualDraw&&guard++<20){document.getElementById('manualDrawType').value='tee';app.chooseDraw()}};app.pick(0);app.rotate();app.apply();resolveDraws();
+ for(const p of [9,27,18]){app.pick(p);app.apply();resolveDraws()}
  const s=app.getState();
  assert.equal(s.phase,'play');assert.equal(s.sessionStarted,true);assert.equal(s.players.every(p=>p!==null),true);assert.equal(s.players.length,4);assert.equal(s.board[0].rot,1);
  assert.ok(localStorage.getItem('tnc-original-v3'));
