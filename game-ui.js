@@ -35,7 +35,7 @@ function startOriginalGame(){
 function apply(){
  if(state.gameStatus){say('เกมจบแล้ว · เริ่มเกมใหม่เพื่อเล่นอีกครั้ง');return}
  snap();let r=null;
- if(state.phase==='setup')r=E.startAt(state,selected,Math.random,askBlock,selectedRotation);selectedRotation=0;
+ if(state.phase==='setup'){r=E.startAt(state,selected,Math.random,askBlock,selectedRotation);selectedRotation=0}
  else if(state.pendingScramble)r=E.scramble(state,selected,Math.random,askBlock);
  else if(state.pendingReplacement)r=E.replaceWithWax(state,selected,Math.random,askBlock);
  else if(state.pendingFall&&state.pendingFall.prisoner===current()&&state.pendingFall.axis!==null)r=E.land(state,selected,Math.random,askBlock);
