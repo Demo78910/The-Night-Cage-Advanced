@@ -79,13 +79,13 @@ function fillOpen(s,who,rng,askBlock){
  if(s.drawPile.length===0)s.finalFlickers=true;
  return placed;
 }
-function startAt(s,index,rng){
+function startAt(s,index,rng,askBlock){
  if(s.phase!=='setup')return {ok:false,error:'ไม่อยู่ในขั้นตอนตั้งต้น'};
  const who=s.setupIndex;
  if(index<0||index>=N||s.board[index]||occupied(s,index,-1))return {ok:false,error:'ตำแหน่งเริ่มต้นต้องเป็นช่องว่าง'};
  s.board[index]=makeTile('start','S'+(who+1),true);s.players[who]=index;s.setupPlaced++;
  note(s,LABELS[who]+' วาง Start Tile ที่ '+label(index));
- fillOpen(s,who,rng,null);relightAdjacent(s,null);
+ fillOpen(s,who,rng,askBlock||null);relightAdjacent(s,askBlock||null);
  s.setupIndex++;
  if(s.setupIndex>=4){s.phase='play';s.turn=0;s.turnAction=null;note(s,'ตั้งต้นครบ 4 Prisoners · เริ่มเกม');}
  checkEnd(s);return {ok:true,setupComplete:s.phase==='play'};
@@ -204,7 +204,7 @@ function move(s,dest,rng,askBlock,charge){
  }
  checkEnd(s);return {ok:true,events};
 }
-function stay(s,rng){
+function stay(s,rng,askBlock){
  const who=current(s);if(s.phase!=='play'||s.gameStatus)return {ok:false,error:'ไม่สามารถ STAY ตอนนี้'};
  if(s.turnAction)return {ok:false,error:'เทิร์นนี้ดำเนินการไปแล้ว · กดเทิร์นถัดไปหรือใช้ Nerve ตามกติกา'};
  if(!s.lights[who]&&!s._nerveStay)return {ok:false,error:'LIGHTS OUT ต้อง MOVE ทุกเทิร์น หรือใช้ Nerve เพื่อ STAY'};
@@ -213,7 +213,7 @@ function stay(s,rng){
  const t=draw(s);
  if(t){if(t.type==='wax'){
    const adjacent=exits(here).map(d=>step(at,d)).filter(i=>s.board[i]&&connected(s.board,at,i));
-   if(adjacent.length){const target=adjacent[0],old=s.board[target];s.discardPile.push({...old,reason:'replaced-by-wax'});const rot=autoOrient('wax',0,rng||Math.random);s.board[target]=makeTile('wax',t.id,false);s.board[target].rot=rot===null?0:rot;note(s,'STAY จั่ว Wax Eater · แทนที่ '+label(target));const near=[];for(let m=0;m<N;m++)if(m!==target&&s.board[m]?.type==='wax'&&monsterRays(s,m).has(target))near.push(m);if(near.length)attack(s,near,rng,null)}
+   if(adjacent.length){const target=adjacent[0],old=s.board[target];s.discardPile.push({...old,reason:'replaced-by-wax'});const rot=autoOrient('wax',0,rng||Math.random);s.board[target]=makeTile('wax',t.id,false);s.board[target].rot=rot===null?0:rot;note(s,'STAY จั่ว Wax Eater · แทนที่ '+label(target));const near=[];for(let m=0;m<N;m++)if(m!==target&&s.board[m]?.type==='wax'&&monsterRays(s,m).has(target))near.push(m);if(near.length)attack(s,near,rng,askBlock||null)}
    else s.discardPile.push({...t,reason:'no-connected-replacement'});
   }else s.discardPile.push({...t,reason:'stay-discard'});
  }
@@ -239,7 +239,8 @@ function endTurn(s,rng,askBlock){
  if(s.pendingFall&&s.pendingFall.prisoner===current(s)&&(s.turnSerial||0)>=(s.pendingFall.readyTurnSerial||0))return {ok:false,error:'Prisoner ที่กำลัง FALL ต้อง LAND ก่อน'};
  if(s.pendingReplacement)return {ok:false,error:'ต้องวาง Wax Eater ที่จั่วได้ก่อน'};
  if(s.finalFlickersPending)return {ok:false,error:'ต้องเลือก Tile ที่จะทิ้งใน Final Flickers ก่อน'};
- if(!s.turnAction&&!s.pendingFall)return {ok:false,error:'ต้องเลือก MOVE หรือ STAY ก่อนจบเทิร์น'};
+ if(!s.turnAction)return {ok:false,error:'ต้องเลือก MOVE หรือ STAY ก่อนจบเทิร์น'};
+ if(s.moveAgainArmed)return {ok:false,error:'ใช้ MOVE เพิ่มจาก Nerve ให้เสร็จก่อนจบเทิร์น'};
  const who=current(s);
  relightAdjacent(s);
  if(s.finalFlickers&&s.drawPile.length===0&&!s._sustained&&!s.flickerDoneThisTurn){
