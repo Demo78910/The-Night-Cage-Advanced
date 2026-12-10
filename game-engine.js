@@ -25,7 +25,7 @@ function deck(rng,controllers){
 }
 function fresh(rng,controllers){
  const controllerCount=Math.max(1,Math.min(4,Number(controllers)||1));const d=deck(rng||Math.random,controllerCount);
- return {version:3,mode:'standard',board:Array(N).fill(null),players:[null,null,null,null],keys:[false,false,false,false],lights:[true,true,true,true],nerve:[1,1,1,1],drawPile:d.drawPile,discardPile:[],nextTileId:d.nextTileId,turn:0,turnSerial:0,phase:'setup',setupIndex:0,setupPlaced:0,setupOpen:[],pendingFall:null,pendingFalls:[],turnAction:null,extraMoves:0,moveAgainArmed:false,finalFlickers:false,finalFlickersPending:false,flickerDoneThisTurn:false,pendingScramble:null,pendingReplacement:null,pendingCollapse:null,pendingNerveGain:[0,0,0,0],pendingKeyPass:null,gameStatus:null,gameReason:'',history:[],log:['เริ่มเกม Original Standard · 4 Prisoners · กระดาน 6×6'],controllers:controllerCount,owners:controllerCount===1?[0,0,0,0]:controllerCount===2?[0,0,1,1]:controllerCount===3?[0,1,2,0]:[0,1,2,3],playerNames:Array.from({length:controllerCount},(_,i)=>'Player '+(i+1)),lastAction:null};
+ return {version:3,mode:'standard',board:Array(N).fill(null),players:[null,null,null,null],keys:[false,false,false,false],lights:[true,true,true,true],nerve:[1,1,1,1],drawPile:d.drawPile,discardPile:[],nextTileId:d.nextTileId,turn:0,turnSerial:0,phase:'setup',setupIndex:0,pendingManualDraw:null,manualDrawMode:true,setupPlaced:0,setupOpen:[],pendingFall:null,pendingFalls:[],turnAction:null,extraMoves:0,moveAgainArmed:false,finalFlickers:false,finalFlickersPending:false,flickerDoneThisTurn:false,pendingScramble:null,pendingReplacement:null,pendingCollapse:null,pendingNerveGain:[0,0,0,0],pendingKeyPass:null,gameStatus:null,gameReason:'',history:[],log:['เริ่มเกม Original Standard · 4 Prisoners · กระดาน 6×6'],controllers:controllerCount,owners:controllerCount===1?[0,0,0,0]:controllerCount===2?[0,0,1,1]:controllerCount===3?[0,1,2,0]:[0,1,2,3],playerNames:Array.from({length:controllerCount},(_,i)=>'Player '+(i+1)),lastAction:null};
 }
 function note(s,msg){s.log.unshift(msg);if(s.log.length>100)s.log.length=100}
 function draw(s){if(!s.drawPile.length){s.finalFlickers=true;return null}let at=0;if(s.manualDrawType){const wanted=s.manualDrawType;s.manualDrawType=null;const found=s.drawPile.findIndex(t=>t.type===wanted);if(found>=0)at=found;else note(s,'ไทล์ที่เลือกหมดกองแล้ว · ระบบจั่วจากบนกองแทน')}const t=s.drawPile.splice(at,1)[0];if(!s.drawPile.length)s.finalFlickers=true;return t}
@@ -67,12 +67,13 @@ function placeDrawn(s,where,dir,tile,rng){
  return true;
 }
 function fillOpen(s,who,rng,askBlock){
- if(!s.lights[who])return [];
- const placed=[];
- let guard=0;
- while(guard++<4&&s.lights[who]){
+ if(!s.lights[who]||s.pendingManualDraw)return [];
+ const placed=[];let guard=0;
+ while(guard++<4&&s.lights[who]&&!s.pendingManualDraw){
   const open=openDirections(s,who);if(!open.length||!s.drawPile.length)break;
-  const target=open[0],tile=draw(s);if(!tile)break;
+  const target=open[0];
+  if(s.manualDrawMode!==false){s.pendingManualDraw={who,index:target.index,dir:target.dir};note(s,'รอเลือกไทล์ที่จั่วจริงสำหรับ '+label(target.index));break}
+  const tile=draw(s);if(!tile)break;
   if(!placeDrawn(s,target.index,target.dir,tile,rng)){s.discardPile.push({...tile,reason:'unplaceable'});continue}
   placed.push(target.index);
   if(tile.type==='wax')note(s,'คำเตือน: พบ Wax Eater ที่ '+label(target.index));
@@ -80,6 +81,18 @@ function fillOpen(s,who,rng,askBlock){
  }
  if(s.drawPile.length===0)s.finalFlickers=true;
  return placed;
+}
+function resolveManualDraw(s,type,rng,askBlock){
+ if(!s.pendingManualDraw)return {ok:false,error:'ไม่มีการจั่วที่รอเลือก'};
+ const allowed=['key','wax','gate','straight','tee','cross'];if(!allowed.includes(type))return {ok:false,error:'เลือกชนิดไทล์ก่อน'};
+ const at=s.drawPile.findIndex(t=>t.type===type);if(at<0)return {ok:false,error:'ไทล์ชนิดนี้หมดกองแล้ว'};
+ const pending=s.pendingManualDraw,tile=s.drawPile.splice(at,1)[0];s.pendingManualDraw=null;
+ if(!placeDrawn(s,pending.index,pending.dir,tile,rng||Math.random)){s.discardPile.push({...tile,reason:'unplaceable'});return {ok:false,error:'วางไทล์ชนิดนี้ไม่ได้'}}
+ note(s,'เลือกจั่ว '+type+' และวางที่ '+label(pending.index));if(type==='wax')note(s,'คำเตือน: พบ Wax Eater ที่ '+label(pending.index));
+ const revealed=pending.index,near=[];for(let m=0;m<N;m++){if(m===revealed||s.board[m]?.type!=='wax')continue;if(monsterRays(s,m).has(revealed))near.push(m)}if(near.length)attack(s,near,rng||Math.random,askBlock||null);
+ fillOpen(s,pending.who,rng||Math.random,askBlock||null);
+ if(s.drawPile.length===0)s.finalFlickers=true;
+ return {ok:true,placed:pending.index,pending:!!s.pendingManualDraw};
 }
 function isIlluminatedSpace(s,index){for(let p=0;p<4;p++){const at=s.players[p];if(at==null||!s.lights[p]||!s.board[at])continue;if(exits(s.board[at]).some(d=>step(at,d)===index))return true}return false}
 function startAt(s,index,rng,askBlock,rotation){
@@ -262,6 +275,6 @@ function removeForFlicker(s,index){
 }
 function sustain(s){const r=spendNerve(s,'sustain');if(r.ok){s._sustained=true;s.flickerDoneThisTurn=true;s.finalFlickersPending=false;s.phase='play'}return r}
 function undoSnapshot(s){return clone(s)}
-const api={SIZE,N,DIRS,MASKS,CRUMBLING,LABELS,clone,exits,step,label,connected,fresh,makeTile,litSet,darkTiles,openDirections,orientations,autoOrient,fillOpen,startAt,monsterRays,attack,triggerForMove,checkEnd,fall,chooseFallAxis,landingSpaces,land,connectedMoves,legalEmptyMoves,move,stay,passKey,spendNerve,endTurn,removeForFlicker,sustain,discardDarkness,removeTile,draw,setManualDrawType,scramble,scrambleOptions,fallFromScramble,relightAdjacent,settleRelight,replaceWithWax,isIlluminatedSpace,triggeredByMove};
+const api={SIZE,N,DIRS,MASKS,CRUMBLING,LABELS,clone,exits,step,label,connected,fresh,makeTile,litSet,darkTiles,openDirections,orientations,autoOrient,fillOpen,startAt,monsterRays,attack,triggerForMove,checkEnd,fall,chooseFallAxis,landingSpaces,land,connectedMoves,legalEmptyMoves,move,stay,passKey,spendNerve,endTurn,removeForFlicker,sustain,discardDarkness,removeTile,draw,setManualDrawType,resolveManualDraw,scramble,scrambleOptions,fallFromScramble,relightAdjacent,settleRelight,replaceWithWax,isIlluminatedSpace,triggeredByMove};
 root.NightCageEngine=api;
 })(typeof window!=='undefined'?window:globalThis);
