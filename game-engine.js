@@ -45,8 +45,8 @@ function discardDarkness(s,why){
  if(fading.length)note(s,'ความมืดทิ้ง '+fading.map(label).join(', '));
  checkEnd(s);return fading;
 }
-function relightAdjacent(s,askBlock){const relit=[];for(let p=0;p<4;p++){if(s.players[p]==null||s.lights[p])continue;for(let q=0;q<4;q++){if(p===q||s.players[q]==null||!s.lights[q])continue;if(connected(s.board,s.players[p],s.players[q])){s.lights[p]=true;relit.push(p);note(s,LABELS[p]+' RE-LIGHT จาก '+LABELS[q]);break}}}for(const p of relit)fillOpen(s,p,Math.random,askBlock);return relit;}
-function settleRelight(s,askBlock){for(let i=0;i<4;i++){if(s.gameStatus)break;const relit=relightAdjacent(s,askBlock);discardDarkness(s,'หลัง RE-LIGHT / เปิดทาง');if(!relit.length)break}return s.gameStatus}
+function relightAdjacent(s){const relit=[];let changed=true;while(changed){changed=false;for(let p=0;p<4;p++){if(s.players[p]==null||s.lights[p])continue;for(let q=0;q<4;q++){if(p===q||s.players[q]==null||!s.lights[q])continue;if(connected(s.board,s.players[p],s.players[q])){s.lights[p]=true;relit.push(p);changed=true;note(s,LABELS[p]+' RE-LIGHT จาก '+LABELS[q]);break}}}}return [...new Set(relit)];}
+function settleRelight(s,askBlock,who,drawCurrent,rng){const random=rng||Math.random;for(let i=0;i<8&&!s.gameStatus;i++){const relit=relightAdjacent(s);discardDarkness(s,'หลัง LIGHT / DARKNESS');if(s.gameStatus)break;const toFill=new Set(relit);if(drawCurrent&&who!=null&&s.players[who]!=null&&s.lights[who])toFill.add(who);let placed=0;for(const p of toFill)placed+=fillOpen(s,p,random,askBlock||null).length;if(!relit.length&&!placed)break}return s.gameStatus}
 function openDirections(s,who){
  const at=s.players[who];if(at==null||!s.board[at])return [];
  const out=[];
