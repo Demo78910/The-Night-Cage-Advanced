@@ -99,3 +99,4 @@ test('A Lights Out Prisoner may STAY by spending one Nerve',()=>{
  assert.equal(E.stay(s,seeded(),()=>false).ok,true);
  assert.equal(s.nerve[0],0);assert.equal(s.turnAction,'stay');
 });
+test('Manual draw selection takes the requested tile type from the remaining deck',()=>{const s=E.fresh(seeded(41));const before=s.drawPile.length;const wanted=s.drawPile.find(t=>t.type==='wax');assert.ok(wanted);assert.equal(E.setManualDrawType(s,'wax').ok,true);const drawn=E.draw(s);assert.equal(drawn.type,'wax');assert.equal(s.drawPile.length,before-1);assert.equal(s.manualDrawType,null);assert.equal(E.setManualDrawType(s,'gate').ok,true);assert.equal(s.manualDrawType,'gate')});
