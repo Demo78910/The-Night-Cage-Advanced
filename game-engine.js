@@ -18,15 +18,14 @@ function deck(rng,controllers){
  let all=[],id=1;const random=rng||Math.random;
  function add(type,n,crumbCount){for(let i=0;i<n;i++)all.push(makeTile(type,'T'+String(id++).padStart(3,'0'),i<(crumbCount||0)))}
  add('key',6,6);add('wax',12,0);add('gate',4,0);add('straight',10,10);add('tee',30,0);add('cross',12,0);
- shuffle(all,random);
- const opening=[],count=2*Math.max(1,Math.min(4,Number(controllers)||1));
- for(let i=0;i<count;i++){const candidates=all.map((t,k)=>['straight','tee','cross'].includes(t.type)?k:-1).filter(k=>k>=0);if(!candidates.length)throw Error('Opening passage shortage');const pick=candidates[Math.floor(random()*candidates.length)];opening.push(all.splice(pick,1)[0])}
- shuffle(opening,random);
+ shuffle(all,random);const opening=[];
+ for(const [type,count] of [['tee',4],['cross',2],['straight',2]])for(let i=0;i<count;i++){const at=all.findIndex(t=>t.type===type);if(at<0)throw Error('Opening passage shortage: '+type);opening.push(all.splice(at,1)[0])}
+ shuffle(opening,random);shuffle(all,random);
  return {drawPile:opening.concat(all),nextTileId:id};
 }
 function fresh(rng,controllers){
  const controllerCount=Math.max(1,Math.min(4,Number(controllers)||1));const d=deck(rng||Math.random,controllerCount);
- return {version:3,mode:'standard',board:Array(N).fill(null),players:[null,null,null,null],keys:[false,false,false,false],lights:[true,true,true,true],nerve:[1,1,1,1],drawPile:d.drawPile,discardPile:[],nextTileId:d.nextTileId,turn:0,turnSerial:0,phase:'setup',setupIndex:0,setupPlaced:0,setupOpen:[],pendingFall:null,pendingFalls:[],turnAction:null,extraMoves:0,moveAgainArmed:false,finalFlickers:false,finalFlickersPending:false,flickerDoneThisTurn:false,pendingScramble:null,pendingReplacement:null,pendingCollapse:null,pendingKeyPass:null,gameStatus:null,gameReason:'',history:[],log:['เริ่มเกม Original Standard · 4 Prisoners · กระดาน 6×6'],controllers:controllerCount,owners:controllerCount===1?[0,0,0,0]:controllerCount===2?[0,0,1,1]:controllerCount===3?[0,1,2,0]:[0,1,2,3],playerNames:Array.from({length:controllerCount},(_,i)=>'Player '+(i+1)),lastAction:null};
+ return {version:3,mode:'standard',board:Array(N).fill(null),players:[null,null,null,null],keys:[false,false,false,false],lights:[true,true,true,true],nerve:[1,1,1,1],drawPile:d.drawPile,discardPile:[],nextTileId:d.nextTileId,turn:0,turnSerial:0,phase:'setup',setupIndex:0,setupPlaced:0,setupOpen:[],pendingFall:null,pendingFalls:[],turnAction:null,extraMoves:0,moveAgainArmed:false,finalFlickers:false,finalFlickersPending:false,flickerDoneThisTurn:false,pendingScramble:null,pendingReplacement:null,pendingCollapse:null,pendingNerveGain:[0,0,0,0],pendingKeyPass:null,gameStatus:null,gameReason:'',history:[],log:['เริ่มเกม Original Standard · 4 Prisoners · กระดาน 6×6'],controllers:controllerCount,owners:controllerCount===1?[0,0,0,0]:controllerCount===2?[0,0,1,1]:controllerCount===3?[0,1,2,0]:[0,1,2,3],playerNames:Array.from({length:controllerCount},(_,i)=>'Player '+(i+1)),lastAction:null};
 }
 function note(s,msg){s.log.unshift(msg);if(s.log.length>100)s.log.length=100}
 function draw(s){if(!s.drawPile.length){s.finalFlickers=true;return null}const t=s.drawPile.shift();if(!s.drawPile.length)s.finalFlickers=true;return t}
@@ -215,7 +214,7 @@ function stay(s,rng,askBlock){
  if(s.turnAction&&!s.moveAgainArmed)return {ok:false,error:'เทิร์นนี้ดำเนินการไปแล้ว · ใช้ Nerve เพื่อเลือก MOVE / STAY อีกครั้ง'};
  if(!s.lights[who]&&!s._nerveStay)return {ok:false,error:'LIGHTS OUT ต้อง MOVE ทุกเทิร์น หรือใช้ Nerve เพื่อ STAY'};
  const at=s.players[who],here=s.board[at];if(at==null||!here)return {ok:false,error:'Prisoner ยังไม่อยู่บนกระดาน'};
- if(s.lights[who])s.nerve[who]=Math.min(2,s.nerve[who]+1);else s._nerveStay=false;s.turnAction='stay';s.lastAction={who,from:at,to:at,kind:'stay'};note(s,LABELS[who]+(s.lights[who]?' STAY · ได้ Nerve 1':' STAY ด้วย Nerve · ไม่ได้รับ Nerve เพิ่ม'));
+ if(s.lights[who]){if(!Array.isArray(s.pendingNerveGain))s.pendingNerveGain=[0,0,0,0];s.pendingNerveGain[who]=(s.pendingNerveGain[who]||0)+1}else s._nerveStay=false;s.turnAction='stay';s.lastAction={who,from:at,to:at,kind:'stay'};note(s,LABELS[who]+(s.lights[who]?' STAY · ได้ Nerve 1':' STAY ด้วย Nerve · ไม่ได้รับ Nerve เพิ่ม'));
  const t=draw(s);
  if(t){if(t.type==='wax'){
    const adjacent=exits(here).map(d=>step(at,d)).filter(i=>s.board[i]&&connected(s.board,at,i));
@@ -237,7 +236,7 @@ function spendNerve(s,kind,opts){
  const who=current(s);if(s.nerve[who]<1)return {ok:false,error:'Nerve ไม่พอ'};
  if(kind==='move-again'){if(s.phase!=='play'||!['move','stay'].includes(s.turnAction)||s.moveAgainArmed||s.players[who]==null||s.pendingReplacement||s.pendingScramble||s.pendingCollapse)return {ok:false,error:'ต้อง MOVE หรือ STAY ก่อน และต้องไม่อยู่ระหว่าง FALL / การแทนที่ Wax Eater'};s.nerve[who]--;s.extraMoves++;s.moveAgainArmed=true;note(s,LABELS[who]+' ใช้ Nerve เพื่อ MOVE อีกครั้ง');return {ok:true}}
  if(kind==='stay-lights-out'){if(s.phase!=='play'||s.pendingScramble||s.pendingReplacement||s.pendingCollapse)return {ok:false,error:'ยังไม่สามารถ STAY ได้ในสถานะนี้'};if(s.lights[who])return {ok:false,error:'เทียนยังติดอยู่'};if(s.turnAction&&!s.moveAgainArmed)return {ok:false,error:'ใช้ MOVE ไปแล้ว ไม่สามารถ STAY ซ้ำในเทิร์นเดียวกัน'};s.nerve[who]--;s._nerveStay=true;note(s,LABELS[who]+' ใช้ Nerve เพื่อ STAY ขณะ LIGHTS OUT');return {ok:true}}
- if(kind==='sustain'){if(!s.finalFlickers||!s.turnAction||s.pendingScramble||s.pendingReplacement||s.pendingCollapse)return {ok:false,error:'Sustain ใช้ได้หลังดำเนินการในเทิร์นที่เข้าสู่ Final Flickers'};s.nerve[who]--;s.finalFlickersPending=false;note(s,LABELS[who]+' ใช้ Nerve SUSTAIN · ข้ามการทิ้ง Tile เพิ่ม');return {ok:true}}
+ if(kind==='sustain'){if(s.phase!=='flicker'||!s.finalFlickers||!s.turnAction||s.pendingScramble||s.pendingReplacement||s.pendingCollapse)return {ok:false,error:'Sustain ใช้ได้หลังดำเนินการในเทิร์นที่เข้าสู่ Final Flickers'};s.nerve[who]--;s.finalFlickersPending=false;note(s,LABELS[who]+' ใช้ Nerve SUSTAIN · ข้ามการทิ้ง Tile เพิ่ม');return {ok:true}}
  return {ok:false,error:'คำสั่ง Nerve ไม่ถูกต้อง'};
 }
 function endTurn(s,rng,askBlock){
@@ -252,9 +251,9 @@ function endTurn(s,rng,askBlock){
  const who=current(s);
  settleRelight(s,askBlock);
  if(s.finalFlickers&&s.drawPile.length===0&&!s._sustained&&!s.flickerDoneThisTurn){
-  s.finalFlickersPending=true;s.phase='flicker';note(s,'FINAL FLICKERS · เลือก Tile ใดก็ได้บนกระดาน 1 แผ่นเพื่อทิ้ง');return {ok:true,flicker:true};
+  s.finalFlickersPending=true;s.phase='flicker';note(s,'FINAL FLICKERS · เลือก Tile ที่มีแสง 1 แผ่นเพื่อทิ้ง');return {ok:true,flicker:true};
  }
- s._sustained=false;s.flickerDoneThisTurn=false;const finished=who;s.turnSerial=(s.turnSerial||0)+1;s.turn=(s.turn+1)%4;if(finished===3&&s.controllers===3)s.owners[3]=((s.owners[3]||0)+1)%3;s.pendingFall=(s.pendingFalls||[]).find(x=>x.prisoner===current(s))||null;s.turnAction=null;s.extraMoves=0;s.moveAgainArmed=false;s.phase='play';note(s,'เริ่มเทิร์น '+LABELS[current(s)]);
+ const gain=Number(s.pendingNerveGain?.[who]||0);if(gain){s.nerve[who]=Math.min(2,s.nerve[who]+gain);s.pendingNerveGain[who]=0;note(s,LABELS[who]+' ได้รับ Nerve '+gain+' เมื่อจบเทิร์น')}s._sustained=false;s.flickerDoneThisTurn=false;const finished=who;s.turnSerial=(s.turnSerial||0)+1;s.turn=(s.turn+1)%4;if(finished===3&&s.controllers===3)s.owners[3]=((s.owners[3]||0)+1)%3;s.pendingFall=(s.pendingFalls||[]).find(x=>x.prisoner===current(s))||null;s.turnAction=null;s.extraMoves=0;s.moveAgainArmed=false;s.phase='play';note(s,'เริ่มเทิร์น '+LABELS[current(s)]);
  checkEnd(s);return {ok:true};
 }
 function removeForFlicker(s,index){
