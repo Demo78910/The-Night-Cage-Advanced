@@ -29,7 +29,7 @@ function fresh(rng,controllers){
 }
 function note(s,msg){s.log.unshift(msg);if(s.log.length>100)s.log.length=100}
 function draw(s){if(!s.drawPile.length){s.finalFlickers=true;return null}let at=0;if(s.manualDrawType){const wanted=s.manualDrawType;s.manualDrawType=null;const found=s.drawPile.findIndex(t=>t.type===wanted);if(found>=0)at=found;else note(s,'ไทล์ที่เลือกหมดกองแล้ว · ระบบจั่วจากบนกองแทน')}const t=s.drawPile.splice(at,1)[0];if(!s.drawPile.length)s.finalFlickers=true;return t}
-function setManualDrawType(type){const allowed=['key','wax','gate','straight','tee','cross'];if(type&& !allowed.includes(type))return {ok:false,error:'ชนิดไทล์ไม่ถูกต้อง'};if(type&&!s.drawPile.some(t=>t.type===type))return {ok:false,error:'ไทล์ชนิดนี้หมดกองแล้ว'};s.manualDrawType=type||null;note(s,type?'กำหนดการจั่วครั้งถัดไป: '+type:'กลับไปจั่วอัตโนมัติ');return {ok:true}}
+function setManualDrawType(s,type){const allowed=['key','wax','gate','straight','tee','cross'];if(type&& !allowed.includes(type))return {ok:false,error:'ชนิดไทล์ไม่ถูกต้อง'};if(type&&!s.drawPile.some(t=>t.type===type))return {ok:false,error:'ไทล์ชนิดนี้หมดกองแล้ว'};s.manualDrawType=type||null;note(s,type?'กำหนดการจั่วครั้งถัดไป: '+type:'กลับไปจั่วอัตโนมัติ');return {ok:true}}
 function current(s){return s.turn%4}
 function occupied(s,i,except){return s.players.some((p,j)=>j!==except&&p===i)}
 function litSet(s){
@@ -262,6 +262,6 @@ function removeForFlicker(s,index){
 }
 function sustain(s){const r=spendNerve(s,'sustain');if(r.ok){s._sustained=true;s.flickerDoneThisTurn=true;s.finalFlickersPending=false;s.phase='play'}return r}
 function undoSnapshot(s){return clone(s)}
-const api={SIZE,N,DIRS,MASKS,CRUMBLING,LABELS,clone,exits,step,label,connected,fresh,makeTile,litSet,darkTiles,openDirections,orientations,autoOrient,fillOpen,startAt,monsterRays,attack,triggerForMove,checkEnd,fall,chooseFallAxis,landingSpaces,land,connectedMoves,legalEmptyMoves,move,stay,passKey,spendNerve,endTurn,removeForFlicker,sustain,discardDarkness,removeTile,draw,scramble,scrambleOptions,fallFromScramble,relightAdjacent,settleRelight,replaceWithWax,isIlluminatedSpace,triggeredByMove};
+const api={SIZE,N,DIRS,MASKS,CRUMBLING,LABELS,clone,exits,step,label,connected,fresh,makeTile,litSet,darkTiles,openDirections,orientations,autoOrient,fillOpen,startAt,monsterRays,attack,triggerForMove,checkEnd,fall,chooseFallAxis,landingSpaces,land,connectedMoves,legalEmptyMoves,move,stay,passKey,spendNerve,endTurn,removeForFlicker,sustain,discardDarkness,removeTile,draw,setManualDrawType,scramble,scrambleOptions,fallFromScramble,relightAdjacent,settleRelight,replaceWithWax,isIlluminatedSpace,triggeredByMove};
 root.NightCageEngine=api;
 })(typeof window!=='undefined'?window:globalThis);
