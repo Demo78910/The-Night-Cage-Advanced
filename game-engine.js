@@ -80,6 +80,7 @@ function fillOpen(s,who,rng,askBlock){
  return placed;
 }
 function startAt(s,index,rng,askBlock){
+ s.sessionStarted=true;
  if(s.phase!=='setup')return {ok:false,error:'ไม่อยู่ในขั้นตอนตั้งต้น'};
  const who=s.setupIndex;
  if(index<0||index>=N||s.board[index]||occupied(s,index,-1))return {ok:false,error:'ตำแหน่งเริ่มต้นต้องเป็นช่องว่าง'};
