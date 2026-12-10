@@ -25,7 +25,7 @@ function deck(rng){
 }
 function fresh(rng){
  const d=deck(rng||Math.random);
- return {version:3,mode:'standard',board:Array(N).fill(null),players:[null,null,null,null],keys:[false,false,false,false],lights:[true,true,true,true],nerve:[1,1,1,1],drawPile:d.drawPile,discardPile:[],nextTileId:d.nextTileId,turn:0,turnSerial:0,phase:'setup',setupIndex:0,setupPlaced:0,setupOpen:[],pendingFall:null,turnAction:null,extraMoves:0,moveAgainArmed:false,finalFlickers:false,finalFlickersPending:false,flickerDoneThisTurn:false,pendingScramble:null,pendingReplacement:null,pendingKeyPass:null,gameStatus:null,gameReason:'',history:[],log:['เริ่มเกม Original Standard · 4 Prisoners · กระดาน 6×6'],controllers:1,owners:[0,0,0,0],playerNames:['Player 1'],lastAction:null};
+ return {version:3,mode:'standard',board:Array(N).fill(null),players:[null,null,null,null],keys:[false,false,false,false],lights:[true,true,true,true],nerve:[1,1,1,1],drawPile:d.drawPile,discardPile:[],nextTileId:d.nextTileId,turn:0,turnSerial:0,phase:'setup',setupIndex:0,setupPlaced:0,setupOpen:[],pendingFall:null,pendingFalls:[],turnAction:null,extraMoves:0,moveAgainArmed:false,finalFlickers:false,finalFlickersPending:false,flickerDoneThisTurn:false,pendingScramble:null,pendingReplacement:null,pendingKeyPass:null,gameStatus:null,gameReason:'',history:[],log:['เริ่มเกม Original Standard · 4 Prisoners · กระดาน 6×6'],controllers:1,owners:[0,0,0,0],playerNames:['Player 1'],lastAction:null};
 }
 function note(s,msg){s.log.unshift(msg);if(s.log.length>100)s.log.length=100}
 function draw(s){if(!s.drawPile.length){s.finalFlickers=true;return null}const t=s.drawPile.shift();if(!s.drawPile.length)s.finalFlickers=true;return t}
@@ -142,25 +142,25 @@ function checkEnd(s){
  return null;
 }
 function fall(s,who,pitIndex){
- s.players[who]=null;s.pendingFall={prisoner:who,pitIndex:pitIndex,axis:null,line:null,readyTurnSerial:(s.turnSerial||0)+1};s.phase='play';note(s,LABELS[who]+' ตก Pit ที่ '+label(pitIndex)+' · เลือกแนวแถวหรือคอลัมน์ แล้วจะ LAND ในเทิร์นถัดไป');
+ s.players[who]=null;if(!Array.isArray(s.pendingFalls))s.pendingFalls=s.pendingFall?[s.pendingFall]:[];const f={prisoner:who,pitIndex:pitIndex,axis:null,line:null,readyTurnSerial:(s.turnSerial||0)+1};const old=s.pendingFalls.findIndex(x=>x.prisoner===who);if(old>=0)s.pendingFalls[old]=f;else s.pendingFalls.push(f);s.pendingFall=s.pendingFalls.find(x=>x.prisoner===current(s))||s.pendingFall||f;s.phase='play';note(s,LABELS[who]+' ตก Pit ที่ '+label(pitIndex)+' · เลือกแนวแถวหรือคอลัมน์ แล้วจะ LAND ในเทิร์นถัดไป');
 }
 function chooseFallAxis(s,axis){
- if(!s.pendingFall||!['row','col'].includes(axis))return {ok:false,error:'ไม่มี Prisoner ที่กำลังตก'};
- s.pendingFall.axis=axis;s.pendingFall.line=axis==='row'?Math.floor(s.pendingFall.pitIndex/6):s.pendingFall.pitIndex%6;
+ if(!Array.isArray(s.pendingFalls))s.pendingFalls=s.pendingFall?[s.pendingFall]:[];const f=s.pendingFalls.find(x=>x.prisoner===current(s));if(!f||!['row','col'].includes(axis))return {ok:false,error:'ไม่มี Prisoner ที่กำลังตกในเทิร์นนี้'};s.pendingFall=f;
+ f.axis=axis;f.line=axis==='row'?Math.floor(f.pitIndex/6):f.pitIndex%6;
  note(s,'เลือก Pit Jump '+(axis==='row'?'แถว ':'คอลัมน์ ')+(s.pendingFall.line+1));
  return {ok:true};
 }
 function landingSpaces(s){
- if(!s.pendingFall||s.pendingFall.axis==null)return [];
+ if(!s.pendingFall||s.pendingFall.prisoner!==current(s)||s.pendingFall.axis==null)return [];
  const f=s.pendingFall,arr=[];
  for(let k=0;k<6;k++){const i=f.axis==='row'?f.line*6+k:k*6+f.line;if(!s.board[i]&&!occupied(s,i,-1))arr.push(i)}
  return arr;
 }
 function land(s,index,rng,askBlock){
- if(!s.pendingFall||s.pendingFall.prisoner!==current(s)||(s.turnSerial||0)<(s.pendingFall.readyTurnSerial||0))return {ok:false,error:'ยังไม่ถึงเทิร์น LAND ของ Prisoner นี้'};
+ if(!Array.isArray(s.pendingFalls))s.pendingFalls=s.pendingFall?[s.pendingFall]:[];const f=s.pendingFalls.find(x=>x.prisoner===current(s));if(!f||(s.turnSerial||0)<(f.readyTurnSerial||0))return {ok:false,error:'ยังไม่ถึงเทิร์น LAND ของ Prisoner นี้'};s.pendingFall=f;
  if(!landingSpaces(s).includes(index))return {ok:false,error:'ต้องเลือกช่องว่างในแถว/คอลัมน์ที่เลือก'};
- const f=s.pendingFall,who=f.prisoner,t=draw(s);if(!t){s.gameStatus='defeat';s.gameReason='Prisoner ตก Pit แต่ไม่มีแผ่นเหลือให้ LAND';note(s,'DEFEAT · '+s.gameReason);return {ok:false,error:'Draw Stack หมด · DEFEAT'}}
- const dirOptions=DIRS;const rot=autoOrient(t.type,dirOptions[0],rng||Math.random);t.rot=rot===null?0:rot;s.board[index]=t;s.players[who]=index;s.pendingFall=null;s.phase='play';
+ const who=f.prisoner,t=draw(s);if(!t){s.gameStatus='defeat';s.gameReason='Prisoner ตก Pit แต่ไม่มีแผ่นเหลือให้ LAND';note(s,'DEFEAT · '+s.gameReason);return {ok:false,error:'Draw Stack หมด · DEFEAT'}}
+ const dirOptions=DIRS;const rot=autoOrient(t.type,dirOptions[0],rng||Math.random);t.rot=rot===null?0:rot;s.board[index]=t;s.players[who]=index;s.pendingFalls=s.pendingFalls.filter(x=>x.prisoner!==who);s.pendingFall=s.pendingFalls.find(x=>x.prisoner===current(s))||null;s.phase='play';
  note(s,LABELS[who]+' LAND ที่ '+label(index)+' ด้วย '+t.type);
  if(t.type==='key'&&!s.keys[who]){s.keys[who]=true;t.keyCollected=true;note(s,LABELS[who]+' เก็บ Key')}
  if(t.type==='wax'){triggerForMove(s,who,index,rng,askBlock);s.board[index]=makeTile('pit',t.id,false);s.pendingScramble={prisoner:who,from:index};s.phase='scramble';note(s,'LAND บน Wax Eater · โจมตีแล้ว ต้อง SCRAMBLE ไปยังช่องติดกัน')}
@@ -236,7 +236,7 @@ function endTurn(s,rng,askBlock){
  if(s.gameStatus)return {ok:false,error:'เกมจบแล้ว'};
  if(s.phase==='setup')return {ok:false,error:'ยังตั้งต้นไม่ครบ 4 Prisoners'};
  if(s.pendingScramble)return {ok:false,error:'ต้อง SCRAMBLE หลังถูก Wax Eater โจมตี'};
- if(s.pendingFall&&s.pendingFall.prisoner===current(s)&&(s.turnSerial||0)>=(s.pendingFall.readyTurnSerial||0))return {ok:false,error:'Prisoner ที่กำลัง FALL ต้อง LAND ก่อน'};
+ const fallingNow=(s.pendingFalls||[s.pendingFall].filter(Boolean)).find(x=>x.prisoner===current(s));if(fallingNow&&(s.turnSerial||0)>=(fallingNow.readyTurnSerial||0))return {ok:false,error:'Prisoner ที่กำลัง FALL ต้อง LAND ก่อน'};
  if(s.pendingReplacement)return {ok:false,error:'ต้องวาง Wax Eater ที่จั่วได้ก่อน'};
  if(s.finalFlickersPending)return {ok:false,error:'ต้องเลือก Tile ที่จะทิ้งใน Final Flickers ก่อน'};
  if(!s.turnAction)return {ok:false,error:'ต้องเลือก MOVE หรือ STAY ก่อนจบเทิร์น'};
@@ -246,7 +246,7 @@ function endTurn(s,rng,askBlock){
  if(s.finalFlickers&&s.drawPile.length===0&&!s._sustained&&!s.flickerDoneThisTurn){
   s.finalFlickersPending=true;s.phase='flicker';note(s,'FINAL FLICKERS · เลือก Tile ที่มีแสง 1 แผ่นเพื่อทิ้ง');return {ok:true,flicker:true};
  }
- s._sustained=false;s.flickerDoneThisTurn=false;s.turnSerial=(s.turnSerial||0)+1;s.turn=(s.turn+1)%4;s.turnAction=null;s.extraMoves=0;s.moveAgainArmed=false;s.phase='play';note(s,'เริ่มเทิร์น '+LABELS[current(s)]);
+ s._sustained=false;s.flickerDoneThisTurn=false;s.turnSerial=(s.turnSerial||0)+1;s.turn=(s.turn+1)%4;s.pendingFall=(s.pendingFalls||[]).find(x=>x.prisoner===current(s))||null;s.turnAction=null;s.extraMoves=0;s.moveAgainArmed=false;s.phase='play';note(s,'เริ่มเทิร์น '+LABELS[current(s)]);
  checkEnd(s);return {ok:true};
 }
 function removeForFlicker(s,index){
