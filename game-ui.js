@@ -28,7 +28,7 @@ function legal(){
 }
 function pick(i){selected=i;render()}
 function startOriginalGame(){
- if(state.sessionStarted&&!confirm('เริ่มเกมใหม่และแทนที่เกมปัจจุบัน?'))return;
+ if(state.sessionStarted&&!confirm('เริ่มเกมใหม่และแทนที่เกมปัจจุบัน?'))return;selectedRotation=0;
  const n=state.controllers||1,owners=state.owners||[0,1,2,3],names=state.playerNames||['Player 1'];
  snap();state=E.fresh();state.sessionStarted=true;state.controllers=n;state.owners=owners;state.playerNames=names;selected=14;save();render();
 }
@@ -65,7 +65,7 @@ function adjust(){say('คลังไทล์ถูกล็อกตาม St
 function chooseDraw(){say('ระบบจั่วอัตโนมัติเมื่อเปิด Pathway')}
 function drawNextTile(){say('ระบบจั่วไทล์อัตโนมัติ ไม่ต้องจั่วเอง')}
 function choose(){render()}
-function rotate(){selectedRotation=(selectedRotation+1)%4;say('หมุน Start Tile เป็น '+(selectedRotation*90)+'°');render()}
+function rotate(){if(state.phase!=='setup'){say('หมุนได้เฉพาะตอนวาง Start Tile');return}selectedRotation=(selectedRotation+1)%4;say('หมุน Start Tile เป็น '+(selectedRotation*90)+'°');render()}
 function setMode(){render()}
 function switchGameMode(){say('Original Standard เป็นโหมดหลัก · Advanced ปิดไว้เพื่อไม่ให้กติกาปะปน')}
 function previewAttack(){const t=state.board[selected];document.getElementById('attackInfo').textContent=t?.type==='wax'?'แนวโจมตี: '+Array.from(E.monsterRays(state,selected)).map(E.label).join(', '):'เลือกช่อง Wax Eater ก่อน'}
