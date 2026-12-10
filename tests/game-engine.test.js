@@ -34,16 +34,15 @@ test('Game Master UI boots, starts a session and completes all four Start Tile p
  const makeElement=()=>({innerHTML:'',textContent:'',value:'',className:'',style:{},checked:false,disabled:false,appendChild(){},setAttribute(){}});
  const document={getElementById(id){if(!elements.has(id))elements.set(id,makeElement());return elements.get(id)},createElement(){return makeElement()}};
  const store=new Map(),localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))};
- const fakeMath={random:()=>0.31};
- const app=new Function('window','document','localStorage','confirm','alert','Math',source+';return {startOriginalGame,pick,apply,rotate,getState:()=>state};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
- app.startOriginalGame();
- for(const p of [0,9,27,18]){app.pick(p);app.apply()}
+ const fakeMath=Object.create(Math);fakeMath.random=()=>0.31;
+ const build=()=>new Function('window','document','localStorage','confirm','alert','Math',source+';return {startOriginalGame,pick,apply,rotate,undo,getState:()=>state,getSelected:()=>selected};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
+ let app=build();app.startOriginalGame();app.pick(0);app.rotate();app.apply();
+ for(const p of [9,27,18]){app.pick(p);app.apply()}
  const s=app.getState();
- assert.equal(s.phase,'play');
- assert.equal(s.sessionStarted,true);
- assert.equal(s.players.every(p=>p!==null),true);
- assert.equal(s.players.length,4);
+ assert.equal(s.phase,'play');assert.equal(s.sessionStarted,true);assert.equal(s.players.every(p=>p!==null),true);assert.equal(s.players.length,4);assert.equal(s.board[0].rot,1);
  assert.ok(localStorage.getItem('tnc-original-v3'));
+ app=build();const restored=app.getState();assert.deepEqual(restored.players,s.players);assert.equal(restored.drawPile.length,s.drawPile.length);assert.equal(app.getSelected(),18);
+ app.undo();assert.equal(app.getState().players[3],null);
 });
 
 test('A Prisoner may spend Nerve to Move Again after STAY',()=>{
