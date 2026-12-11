@@ -175,3 +175,22 @@ test('Manual draw preview rejects invalid target or rotation without changing th
  assert.equal(E.resolveManualDraw(s,'straight',{index:35,rot:0},seeded(76),()=>false).ok,false);
  assert.deepEqual(s,before);
 });
+
+test('Old and corrupt saves are backed up and never overwritten before an explicit choice',()=>{
+ const source=fs.readFileSync(require('node:path').join(__dirname,'..','game-ui.js'),'utf8');
+ const boot=(raw,corrupt=false)=>{const elements=new Map(),makeElement=()=>({innerHTML:'',textContent:'',value:'',className:'',style:{},checked:false,disabled:false,appendChild(){},setAttribute(){},click(){}});const document={getElementById(id){if(!elements.has(id))elements.set(id,makeElement());return elements.get(id)},createElement(){return makeElement()}};const store=new Map([['tnc-original-v3',raw]]),writes=[];const localStorage={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>{writes.push(k);store.set(k,String(v))}};const fakeMath=Object.create(Math);fakeMath.random=()=>0.31;const app=new Function('window','document','localStorage','confirm','alert','Math',source+';return {getState:()=>state,startNewGameAfterBackup,downloadBackup};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);return {app,store,writes,document}};
+ for(const raw of [JSON.stringify({version:2,board:[]}),'{bad json']){
+  const x=boot(raw);assert.equal(x.app.getState().version,3);assert.equal(x.store.get('tnc-original-v3'),raw);assert.equal(x.writes.includes('tnc-original-v3'),false);
+  const backups=[...x.store.keys()].filter(k=>k.startsWith('tnc-original-backup-'));assert.equal(backups.length,1);assert.equal(x.store.get(backups[0]),raw);
+  x.app.startNewGameAfterBackup();assert.notEqual(x.store.get('tnc-original-v3'),raw);assert.equal(x.store.get(backups[0]),raw);assert.equal(x.writes.includes('tnc-original-v3'),true);
+ }
+});
+test('A storage quota error shows a warning without losing the in-memory game state',()=>{
+ const source=fs.readFileSync(require('node:path').join(__dirname,'..','game-ui.js'),'utf8'),elements=new Map();
+ const makeElement=()=>({innerHTML:'',textContent:'',value:'',className:'',style:{},checked:false,disabled:false,appendChild(){},setAttribute(){},click(){}});
+ const document={getElementById(id){if(!elements.has(id))elements.set(id,makeElement());return elements.get(id)},createElement(){return makeElement()}};
+ const localStorage={getItem:()=>null,setItem:(k)=>{if(k==='tnc-original-v3')throw Error('quota exceeded')}};
+ const fakeMath=Object.create(Math);fakeMath.random=()=>0.31;
+ const app=new Function('window','document','localStorage','confirm','alert','Math',source+';return {getState:()=>state};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
+ assert.equal(app.getState().version,3);assert.equal(document.getElementById('bootError').style.display,'block');assert.match(document.getElementById('bootError').textContent,/quota exceeded/);
+});
