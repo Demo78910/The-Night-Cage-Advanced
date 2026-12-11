@@ -89,6 +89,7 @@ test('STAY on a Crumbling Tile resolves Wax replacement before collapsing and fa
  assert.equal(s.board[8],null);assert.equal(s.discardPile.some(t=>t.type==='wax'),true);assert.equal(s.players[0],null);assert.equal(s.pendingFalls.length,1);
 });
 
+test('Lights Out empty-space MOVE is unavailable when the Draw Stack is exhausted',()=>{const s=playState();s.board[7]=tile('cross','A');s.players[0]=7;s.lights[0]=false;s.nerve[0]=0;s.drawPile=[];assert.deepEqual(E.legalEmptyMoves(s,0),[]);assert.equal(E.checkEnd(s),'defeat')});
 test('A Lights Out Prisoner with no legal move and no Nerve loses at the start of their turn',()=>{
  const s=playState();s.board[7]=tile('cross','S');s.players[0]=7;s.lights[0]=false;s.nerve[0]=0;s.drawPile=[];
  assert.equal(E.checkEnd(s),'defeat');
