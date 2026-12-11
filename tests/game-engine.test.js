@@ -147,6 +147,19 @@ test('Game Master CHARGE UI does not crash and rolls back a failed CHARGE withou
  const s2=app2.getState();s2.phase='play';s2.board[7]=tile('cross','A');s2.board[8]=tile('wax','W');s2.players[0]=7;s2.nerve[0]=0;s2.lights[0]=true;
  app2.pick(8);const before=E.clone(s2),undoCount=app2.getUndos().length;assert.doesNotThrow(()=>app2.apply());assert.deepEqual(s2,before);assert.equal(app2.getUndos().length,undoCount);
 });
+test('Game Master UI restores state and Undo stack when an engine action throws',()=>{
+ const source=fs.readFileSync(require('node:path').join(__dirname,'..','game-ui.js'),'utf8');
+ const elements=new Map(),makeElement=()=>({innerHTML:'',textContent:'',value:'',className:'',style:{},checked:false,disabled:false,appendChild(){},setAttribute(){}});
+ const document={getElementById(id){if(!elements.has(id))elements.set(id,makeElement());return elements.get(id)},createElement(){return makeElement()}};
+ const store=new Map(),localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))};
+ const fakeMath=Object.create(Math);fakeMath.random=()=>0.31;
+ const app=new Function('window','document','localStorage','confirm','alert','Math',source+';return {pick,apply,getState:()=>state,getUndos:()=>undos};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
+ const s=app.getState();s.phase='play';s.board[7]=tile('cross','A');s.board[8]=tile('straight','B',1);s.players[0]=7;s.lights[0]=true;
+ app.pick(8);const before=E.clone(app.getState()),undoCount=app.getUndos().length,originalMove=E.move;let throwOnce=true;
+ E.move=(...args)=>{if(throwOnce){throwOnce=false;throw Error('forced engine failure')}return originalMove(...args)};
+ try{assert.doesNotThrow(()=>app.apply())}finally{E.move=originalMove}
+ assert.deepEqual(app.getState(),before);assert.equal(app.getUndos().length,undoCount);assert.match(elements.get('message').textContent,/forced engine failure/);
+});
 test('Game Master legal cells hide MOVE after action and hide CHARGE when Nerve is insufficient',()=>{
  const source=fs.readFileSync(require('node:path').join(__dirname,'..','game-ui.js'),'utf8');
  const elements=new Map(),makeElement=()=>({innerHTML:'',textContent:'',value:'',className:'',style:{},checked:false,disabled:false,appendChild(){},setAttribute(){}});
