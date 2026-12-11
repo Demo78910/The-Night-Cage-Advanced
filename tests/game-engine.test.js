@@ -35,8 +35,8 @@ test('Game Master UI boots, starts a session and completes all four Start Tile p
  const document={getElementById(id){if(!elements.has(id))elements.set(id,makeElement());return elements.get(id)},createElement(){return makeElement()}};
  const store=new Map(),localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))};
  const fakeMath=Object.create(Math);fakeMath.random=()=>0.31;
- const build=()=>new Function('window','document','localStorage','confirm','alert','Math',source+';return {startOriginalGame,pick,apply,rotate,undo,chooseDraw,legal,getState:()=>state,getSelected:()=>selected,getUndos:()=>undos};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
- let app=build();app.startOriginalGame();const resolveDraws=()=>{let guard=0;while(app.getState().pendingManualDraw&&guard++<20){document.getElementById('manualDrawType').value='tee';app.chooseDraw()}};app.pick(0);app.rotate();app.apply();resolveDraws();
+ const build=()=>new Function('window','document','localStorage','confirm','alert','Math',source+';return {startOriginalGame,pick,apply,rotate,undo,chooseDraw,manualDrawTypeChanged,legal,getState:()=>state,getSelected:()=>selected,getUndos:()=>undos};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
+ let app=build();app.startOriginalGame();const resolveDraws=()=>{let guard=0;while(app.getState().pendingManualDraw&&guard++<40){const opts=app.getState().pendingManualDraw.options||[{index:app.getState().pendingManualDraw.index}];app.pick(opts[0].index);document.getElementById('manualDrawType').value='tee';app.manualDrawTypeChanged();app.chooseDraw()}};app.pick(0);app.rotate();app.apply();resolveDraws();
  for(const p of [9,27,18]){app.pick(p);app.apply();resolveDraws()}
  const s=app.getState();
  assert.equal(s.phase,'play');assert.equal(s.sessionStarted,true);assert.equal(s.players.every(p=>p!==null),true);assert.equal(s.players.length,4);assert.equal(s.board[0].rot,1);
