@@ -145,7 +145,7 @@ function scriptedVictory(controllers,seed){
   act(6,[['tee',7,0],['cross',12],['tee',11,2]]);
   act(8,[['key',9,3],['gate',14,0]]);
   act(10,[['straight',16,0]]);
-  act(17,[['straight',18,1]]);
+  act(17,[]);
   // Put a prisoner on the central Gate; its four open passages are then filled
   // with three Key tiles and one safe passageway using the public draw resolver.
   while(s.turn!==1){const who=s.turn;E.setManualDrawType(s,'tee');const r=E.stay(s,rng,()=>false);if(!r.ok)throw Error('setup wait: '+r.error);endScriptTurn(s,rng);log.push('P'+who+' WAIT')}
