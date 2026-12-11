@@ -229,3 +229,6 @@ body{padding-bottom:112px!important}
 .tile-legend small{font:10px/1.25 system-ui;color:#cbb99e}
 .nerve-icon{color:#ffe19b}.key-icon{color:#f3d38b}.crumble-icon{color:#c9b08c}.pit-icon{color:#d9c7a8}
 @media(max-width:390px){.tile-reference-grid{gap:6px}.tile-reference-art{width:64px}.tile-reference-card{padding:7px 3px}}
+
+h1{position:relative;padding-left:42px!important}
+h1:before{content:"";position:absolute;left:2px;top:50%;transform:translateY(-50%);width:34px;height:46px;background:url("./assets/candle.svg") center/contain no-repeat;filter:drop-shadow(0 0 9px #d49a43aa)}
