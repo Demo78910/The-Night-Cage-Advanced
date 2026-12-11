@@ -17,7 +17,7 @@ function shuffle(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(
 function deck(rng,controllers){
  let all=[],id=1;const random=rng||Math.random;
  function add(type,n,crumbCount){for(let i=0;i<n;i++)all.push(makeTile(type,'T'+String(id++).padStart(3,'0'),i<(crumbCount||0)))}
- add('key',6,6);add('wax',12,0);add('gate',4,0);add('straight',10,10);add('tee',30,0);add('cross',12,0);
+ add('key',6,6);add('wax',12,0);add('gate',4,0);add('straight',10,10);add('tee',32,0);add('cross',14,0);
  const opening=[...all.filter(t=>t.type==='tee').slice(0,4),...all.filter(t=>t.type==='cross').slice(0,2),...all.filter(t=>t.type==='straight').slice(0,2)];
  const openingIds=new Set(opening.map(t=>t.id));all=all.filter(t=>!openingIds.has(t.id));
  shuffle(opening,random);shuffle(all,random);
@@ -136,7 +136,7 @@ function attack(s,triggered,rng,askBlock){
   for(let p=0;p<4;p++){if(s.players[p]==null||(!rays.has(s.players[p])&&s.players[p]!==mi))continue;
    const block=s.nerve[p]>0&&askBlock?!!askBlock(p,mi):false;
    if(block)s.nerve[p]--;
-   const count=block?2:3;
+   const count=block?1:3;
    if(s.physicalDrawMode!==false){for(let k=0;k<count;k++)if(!queuePhysicalDraw(s,{kind:'discard',reason:'Wax Eater · '+LABELS[p]+' · '+(k+1)+'/'+count,discardedBy:'monster',target:p,monster:mi}))break}else for(let k=0;k<count;k++){const t=draw(s);if(!t)break;s.discardPile.push({...t,discardedBy:'monster',target:p})}
    s.lights[p]=false;events.push({prisoner:p,monster:mi,discarded:count,blocked:block});
    note(s,LABELS[p]+' ถูกโจมตี · ทิ้ง '+count+' แผ่น · LIGHTS OUT');
