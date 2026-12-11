@@ -1,0 +1,145 @@
+/* THE NIGHT CAGE — visual reference implementation
+   Visual layer only. Game rules, engine state, tile rotations and save data remain untouched. */
+:root{
+  color-scheme:dark;
+  --nc-bg:#080809;
+  --nc-panel:#151313;
+  --nc-panel-hi:#211b17;
+  --nc-gold:#d8b477;
+  --nc-gold-bright:#f3d49a;
+  --nc-line:#705a3d;
+  --nc-text:#f2e7d3;
+  --nc-muted:#b9aa96;
+  --nc-shadow:0 12px 32px #000b;
+}
+html,body{background:var(--nc-bg)!important;color:var(--nc-text)!important}
+html{background-image:radial-gradient(ellipse at 50% 0%,#30251a 0,transparent 34%),linear-gradient(180deg,#0c0b0a,#050506 70%)!important}
+body{
+  max-width:620px!important;padding:12px 12px 42px!important;
+  font-family:Georgia,"Times New Roman",serif!important;
+  background:transparent!important;color:var(--nc-text)!important;
+}
+h1{
+  font-family:Georgia,"Times New Roman",serif!important;
+  font-weight:500!important;letter-spacing:.12em!important;
+  color:#f2dfc0!important;text-shadow:0 2px 12px #b58a4b55;
+  font-size:clamp(23px,6vw,30px)!important;
+}
+body>small{color:#bda98b!important;letter-spacing:.18em!important}
+.panel{
+  position:relative;overflow:hidden;
+  background:linear-gradient(145deg,rgba(35,29,24,.98),rgba(15,14,14,.99))!important;
+  border:1px solid var(--nc-line)!important;border-radius:19px!important;
+  box-shadow:inset 0 1px #f5d9a015,var(--nc-shadow)!important;
+}
+.panel>b{color:#f0d6aa!important;font-family:Georgia,"Times New Roman",serif!important;font-size:17px!important}
+button,select,input{
+  color:#f4eadb!important;
+  background:linear-gradient(145deg,#302820,#191716)!important;
+  border:1px solid #806747!important;border-radius:12px!important;
+  font-family:Georgia,"Noto Serif Thai",serif!important;
+  box-shadow:inset 0 1px #ffffff0b;
+}
+button{font-weight:650!important}
+button:focus-visible,select:focus-visible{outline:3px solid #f0c879!important;outline-offset:2px}
+button.primary,#mainConfirm,#manualDrawConfirmButton{
+  color:#21170d!important;
+  background:linear-gradient(180deg,#f0ca7e,#bd8739)!important;
+  border:1px solid #ffe0a0!important;
+  box-shadow:0 3px 15px #d49a3d44,inset 0 1px #fff8!important;
+  font-weight:800!important;
+}
+button:disabled{filter:grayscale(.6);opacity:.4!important}
+.row{gap:8px}
+.pill{color:#f4dfb8!important;background:#2a2118!important;border:1px solid #806747!important}
+#turnTitle{color:#f4d59e!important;font-family:Georgia,"Noto Serif Thai",serif!important}
+#round{color:#ddc49c!important}
+#simpleGuide{
+  color:#f0e1c9!important;background:linear-gradient(90deg,#34271a,#191615)!important;
+  border:1px solid #8a6b40!important;border-radius:13px!important;
+}
+#gameMasterCoach{
+  background:linear-gradient(145deg,#292019,#121111)!important;
+  border:1px solid #c49a55!important;box-shadow:0 8px 30px #000b,inset 0 1px #fff1!important;
+}
+#gameMasterCoach h2{color:#f5d49a!important;font-family:Georgia,"Noto Serif Thai",serif!important}
+#gameMasterCoach b{color:#f3d7a7!important}
+#coachInstruction{color:#f1e4d1!important}
+#coachDetails{background:#0b0a09!important;border:1px solid #59452f!important;color:#dfd0b9!important}
+#coachDetails strong{color:#f4cf86!important}
+#voiceToggle{background:linear-gradient(145deg,#30271e,#181513)!important;border-color:#9b7847!important}
+#board{
+  background:linear-gradient(145deg,#050505,#17130f)!important;
+  border:1px solid #8c7048!important;border-radius:15px!important;
+  box-shadow:inset 0 0 25px #000,0 0 0 3px #1b1712,0 12px 28px #000b!important;
+}
+#board .cell{
+  background:radial-gradient(circle at 50% 45%,#201b17,#0c0c0c 80%)!important;
+  border:1px solid #514330!important;border-radius:6px!important;
+}
+#board .cell small{color:#d8c6a8!important;text-shadow:0 1px 3px #000}
+#board .cell svg{filter:drop-shadow(0 1px 2px #000)}
+#board .cell.sel{outline:2px solid #f2ca79!important;box-shadow:inset 0 0 12px #d7a44c55!important}
+#board .cell.legal{box-shadow:inset 0 0 0 2px #8cc5c4!important}
+#board .cell.placeable{background:#1d2826!important;box-shadow:inset 0 0 0 2px #80c6b5!important}
+#board .cell.preview{background:#352a1b!important;box-shadow:inset 0 0 0 3px #f1c875!important}
+.prisoner-token{border:2px solid #f8e8c9!important;box-shadow:0 0 10px #000,0 0 10px currentColor!important}
+.stat{
+  background:linear-gradient(145deg,#28211b,#151414)!important;
+  border:1px solid #5c4933!important;border-radius:13px!important;color:#eadcc7!important;
+}
+.stat b{color:#f1d39f!important}
+.stat-p0{border-left:4px solid #f4c43c!important}
+.stat-p1{border-left:4px solid #b99adf!important}
+.stat-p2{border-left:4px solid #d66b69!important}
+.stat-p3{border-left:4px solid #6e9fd7!important}
+#manualDrawPlacementPanel{
+  background:linear-gradient(145deg,#20201c,#111313)!important;
+  border:1px solid #b18b4d!important;
+}
+#manualDrawChooser,#manualDrawControls{
+  background:#100f0e!important;border:1px solid #59462f!important;
+}
+.draw-card{
+  background:linear-gradient(145deg,#29221b,#121111)!important;
+  border:1px solid #786043!important;color:#f2e5d1!important;
+  box-shadow:inset 0 1px #fff1,0 5px 14px #0008!important;
+}
+.draw-card-art{
+  background:#080807!important;border:1px solid #9b7b4d!important;
+  box-shadow:0 0 12px #d5a34a22!important;
+}
+.draw-card.active{
+  background:linear-gradient(145deg,#554126,#231b12)!important;
+  border:2px solid #f2ce83!important;box-shadow:0 0 0 2px #f2ce8330,0 0 18px #d7a44b33!important;
+}
+.draw-card-name{color:#f6e4c4!important}
+.draw-card-count{color:#c9b18c!important}
+#phaseControls{background:linear-gradient(145deg,#211b16,#111)!important;border-color:#665035!important}
+#quickActions{
+  background:#0b0a09!important;border:1px solid #70583a!important;
+  box-shadow:0 8px 25px #000b!important;
+}
+#quickActions button{min-height:52px!important}
+#stayButton{background:linear-gradient(145deg,#333027,#171613)!important;border-color:#897b58!important}
+#nextTurnButton{background:linear-gradient(145deg,#30251a,#171311)!important;border-color:#866846!important}
+#message{background:#17120e!important;color:#f1d59d!important;border:1px solid #5e472e}
+#originalDeckPanel{background:linear-gradient(145deg,#292016,#12100e)!important;border-color:#9b7845!important}
+#drawCount,#discardCount{color:#f4d39a!important}
+#drawnTileNotice{background:#0e0d0c!important;border-color:#5b4933!important}
+#history>div{border-color:#51402d!important;color:#d8c9b5!important}
+#controllerSetup .row{border-bottom:1px solid #3d3022;padding:5px 0}
+#monsterGuide{color:#dfd0ba}
+#attackInfo{background:#100e0c!important;border:1px solid #4d3b28}
+#loadDecision{background:#342516!important;border-color:#c49a55!important}
+#bootError{background:#421c1c!important}
+@media(max-width:390px){
+  body{padding-left:8px!important;padding-right:8px!important}
+  #board{gap:3px!important;padding:5px!important}
+  .panel{padding:11px!important}
+}
+/* Decorative candlelit separators without using a flat screenshot as the interface. */
+#gameMasterCoach:before,.panel:before{
+  content:"";position:absolute;left:12px;right:12px;top:0;height:1px;
+  background:linear-gradient(90deg,transparent,#d6b47766,transparent);pointer-events:none
+}
