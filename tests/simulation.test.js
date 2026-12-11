@@ -135,40 +135,30 @@ function pathTo(s,who,target){
 }
 function scriptedVictory(controllers,seed){
  const rng=seeded(seed),s=E.fresh(rng,controllers),log=[];
- const start=(index,rot,draws)=>{const r=E.startAt(s,index,rng,()=>false,rot);if(!r.ok)throw Error('START: '+r.error);for(const [type,target,rotation] of draws)placeAt(s,type,target,rng,rotation);if(s.pendingManualDraw)throw Error('unresolved setup draw')};
- const act=(dest,draws)=>{moveAndPlace(s,dest,draws,rng);log.push('P'+s.turn+' MOVE '+dest);endScriptTurn(s,rng)};
+ const start=(index,rot,draws)=>{const r=E.startAt(s,index,rng,()=>false,rot);if(!r.ok)throw Error('START P'+s.setupIndex+': '+r.error);for(const [type,target,rotation] of draws)placeAt(s,type,target,rng,rotation);if(s.pendingManualDraw)throw Error('unresolved setup draw')};
+ const move=(dest,draws=[])=>{const who=s.turn,r=E.move(s,dest,rng,()=>false,false);if(!r.ok)throw Error('MOVE P'+who+' to '+dest+': '+r.error);log.push('P'+who+' MOVE '+dest);for(const [type,target,rotation] of draws)placeAt(s,type,target,rng,rotation);if(s.pendingManualDraw)throw Error('unresolved draw after P'+who+' MOVE');};
+ const finish=()=>{const r=E.endTurn(s,rng,()=>false);if(!r.ok)throw Error('END TURN: '+r.error)};
+ const collectAndReturn=(key,source)=>{const who=s.turn;move(key);if(!s.keys[who])throw Error('P'+who+' did not collect Key '+key);const spend=E.spendNerve(s,'move-again');if(!spend.ok)throw Error('P'+who+' cannot spend Nerve to return: '+spend.error);log.push('P'+who+' SPEND MOVE AGAIN');move(source);if(s.board[key]?.type!=='pit')throw Error('Key '+key+' did not crumble on exit');finish()};
  try{
-  start(0,1,[['cross',1],['cross',6]]);
-  start(2,2,[['cross',8]]);
-  start(4,1,[['cross',5],['cross',10]]);
-  start(23,3,[['cross',17],['cross',22]]);
-  act(6,[['key',12,0],['tee',7,0],['tee',11,2]]);
-  act(8,[['straight',9,1],['gate',14,0]]);
-  act(10,[['straight',16,0]]);
-  act(17,[]);
-  const keyTargets=[12,13,15,20],max=220;
-  while(s.gameStatus!=='victory'&&log.length<max){
-   const who=s.turn,target=s.keys[who]?14:(s.board[keyTargets[who]]?.type==='key'?keyTargets[who]:14),path=pathTo(s,who,target);
-   if(path&&path.length>1){
-    const dest=path[1],r=E.move(s,dest,rng,()=>false,false);if(!r.ok)throw Error('route MOVE P'+who+' '+dest+': '+r.error);log.push('P'+who+' MOVE '+dest);
-    if(dest===14&&s.pendingManualDraw){placeAt(s,'key',15,rng,3);placeAt(s,'key',20,rng,0);placeAt(s,'key',13,rng,1)}while(s.pendingManualDraw){const p=s.pendingManualDraw,opts=p.options||[{index:p.index,dir:p.dir}],o=opts[0],types=['tee','cross','straight'].filter(t=>s.drawPile.some(x=>x.type===t));if(!types.length)throw Error('no safe filler tile');const type=types[0],rots=E.orientations(type,o.dir);placeAt(s,type,o.index,rng,rots[0]);}
-    if(!s.gameStatus&&s.nerve[who]>0&&s.turnAction==='move'){
-     let extraDest=null;
-     if(s.keys[who]&&s.board[s.players[who]]?.type==='key')extraDest=s.lastAction?.from;
-     else if(!(dest===14&&!s.keys[who])){const nextTarget=s.keys[who]?14:(s.board[keyTargets[who]]?.type==='key'?keyTargets[who]:14),nextPath=pathTo(s,who,nextTarget);if(nextPath&&nextPath.length>1)extraDest=nextPath[1]}
-     if(extraDest!==null&&!s.players.some((p,i)=>i!==who&&p===extraDest&&s.board[extraDest]?.type!=='gate')){
-      const spend=E.spendNerve(s,'move-again');if(spend.ok){const extra=E.move(s,extraDest,rng,()=>false,false);if(!extra.ok)throw Error('extra move failed: '+extra.error);log.push('P'+who+' EXTRA MOVE '+extraDest);while(s.pendingManualDraw){const p=s.pendingManualDraw,o=(p.options||[{index:p.index,dir:p.dir}])[0],types=['tee','cross','straight'].filter(t=>s.drawPile.some(x=>x.type===t));if(!types.length)throw Error('no safe filler tile after extra move');const type=types[0],rots=E.orientations(type,o.dir);placeAt(s,type,o.index,rng,rots[0]);}}
-     }
-    }
-   }else{
-    if(s.players[who]===null)throw Error('unexpected falling prisoner');
-    if(s.board[s.players[who]]?.type==='key')throw Error('key holder has no route back');
-    E.setManualDrawType(s,'tee');const r=E.stay(s,rng,()=>false);if(!r.ok)throw Error('route wait P'+who+': '+r.error);log.push('P'+who+' STAY');
-   }
-   if(!s.gameStatus){const r=E.endTurn(s,rng,()=>false);if(!r.ok)throw Error('route end turn: '+r.error)}
-  }
+  // Four real setup placements form a Gate hub surrounded by four connected paths.
+  start(7,1,[['cross',8],['cross',13]]);
+  start(9,2,[['cross',15]]);
+  start(19,0,[['cross',20]]);
+  start(21,3,[]);
+  // Each prisoner expands one Cross. The first also creates the shared Gate.
+  move(8,[['key',2,2],['gate',14,0]]);finish();
+  move(15,[['key',16,3]]);finish();
+  move(13,[['key',12,1]]);finish();
+  move(20,[['key',26,0]]);finish();
+  // Collect each Key and use the real Nerve Move Again action to return safely.
+  collectAndReturn(2,8);
+  collectAndReturn(16,15);
+  collectAndReturn(12,13);
+  collectAndReturn(26,20);
+  // All four prisoners converge on the same Gate through connected passages.
+  for(let who=0;who<4;who++){if(s.turn!==who)throw Error('unexpected turn order');move(14);if(who<3)finish()}
   if(s.gameStatus!=='victory')throw Error('script did not win; status='+s.gameStatus+' keys='+JSON.stringify(s.keys)+' players='+JSON.stringify(s.players));
- }catch(e){e.message+='; last steps='+JSON.stringify(log.slice(-15));throw e}
+ }catch(e){e.message+='; last steps='+JSON.stringify(log.slice(-20));throw e}
  return {status:s.gameStatus,keys:s.keys,players:s.players,steps:log.length};
 }
 test('Scripted Victory reaches the shared Gate through real engine actions for 1-4 controllers',()=>{
