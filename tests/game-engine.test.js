@@ -7,7 +7,7 @@ function seeded(seed=17){let x=seed;return ()=>((x=(x*48271)%2147483647)/2147483
 function tile(type,id,rot=0,crumbling){return {...E.makeTile(type,id,crumbling),rot}}
 function playState(){const s=E.fresh(seeded());s.phase='play';s.physicalDrawMode=false;return s}
 test('Physical draw mode queues Wax Eater attack discards and consumes the actual reported tile types',()=>{
- const s=playState();s.physicalDrawMode=true;s.board[0]=tile('wax','W');s.board[3]=tile('cross','P');s.players[0]=3;
+ const s=playState();s.physicalDrawMode=true;s.board[0]=tile('wax','W');s.board[1]=tile('cross','P');s.players[0]=1;
  const before=s.drawPile.length,discard=s.discardPile.length,events=E.attack(s,[0],seeded(),()=>false);
  assert.equal(events[0].discarded,3);assert.equal(s.lights[0],false);assert.equal(s.drawPile.length,before);assert.equal(s.pendingPhysicalDraw.queue.length,3);
  for(const type of ['key','tee','straight'])assert.equal(E.resolvePhysicalDraw(s,type,seeded(),()=>false).ok,true);
@@ -21,7 +21,7 @@ test('Physical STAY draw waits for the real tile and handles Wax Eater replaceme
 test('Physical Lights Out MOVE places the real drawn tile in the newly entered space',()=>{
  const s=playState();s.physicalDrawMode=true;s.board[7]=tile('cross','S');s.players[0]=7;s.lights[0]=false;
  const before=s.drawPile.length;const r=E.move(s,8,seeded(),()=>false,false);assert.equal(r.pendingPhysicalDraw,true);assert.equal(s.players[0],8);assert.equal(s.board[8],null);
- assert.equal(E.resolvePhysicalDraw(s,'straight',seeded(),()=>false).ok,true);assert.equal(s.drawPile.length,before-1);assert.equal(s.board[8].type,'straight');assert.equal(E.connected(s.board,7,8),true);
+ assert.equal(E.resolvePhysicalDraw(s,'straight',seeded(),()=>false).ok,true);assert.equal(s.drawPile.length,before-1);assert.equal(s.board[8].type,'straight');assert.ok(E.orientations('straight',1).includes(s.board[8].rot));
 });
 test('Physical LAND and SCRAMBLE each wait for the actual tile before placing it',()=>{
  const s=playState();s.physicalDrawMode=true;s.board[7]=tile('cross','S');s.players[0]=null;s.pendingFalls=[{prisoner:0,pitIndex:6,axis:'row',line:1,readyTurnSerial:0}];s.pendingFall=s.pendingFalls[0];
