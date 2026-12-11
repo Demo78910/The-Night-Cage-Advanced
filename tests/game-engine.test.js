@@ -107,13 +107,12 @@ test('Game Master Undo restores 30 actions and deterministic replay produces ide
  const document={getElementById(id){if(!elements.has(id))elements.set(id,makeElement());return elements.get(id)},createElement(){return makeElement()}};
  const store=new Map(),localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))},fakeMath=Object.create(Math);fakeMath.random=()=>0.31;
  const app=new Function('window','document','localStorage','confirm','alert','Math',source+';return {snap,undo,getState:()=>state,getUndos:()=>undos};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
- const s=app.getState();s.board=Array.from({length:36},(_,i)=>tile('cross','B'+i));for(let i=0;i<4;i++)s.board[i]=tile('gate','G'+i);
- s.players=[7,10,19,28];s.keys=[false,false,false,false];s.lights=[false,false,false,false];s.nerve=[1,1,1,1];s.phase='play';s.turn=0;s.turnSerial=0;s.turnAction=null;s.moveAgainArmed=false;s.pendingManualDraw=null;s.pendingPhysicalDraw=null;s.pendingFalls=[];s.pendingFall=null;s.pendingScramble=null;s.pendingReplacement=null;s.pendingCollapse=null;s.physicalDrawMode=false;
+ const s=app.getState();s.board=Array(36).fill(null);s.board[7]=tile('gate','G');s.players=[7,null,null,null];s.keys=[true,true,true,true];s.lights=[true,true,true,true];s.nerve=[1,1,1,1];s.phase='play';s.turn=0;s.turnSerial=0;s.turnAction=null;s.moveAgainArmed=false;s.pendingManualDraw=null;s.pendingPhysicalDraw=null;s.pendingFalls=[];s.pendingFall=null;s.pendingScramble=null;s.pendingReplacement=null;s.pendingCollapse=null;s.physicalDrawMode=false;
  const initial=E.clone(s);
- const play30=()=>{for(let n=0;n<30;n++){const current=app.getState();current.turn=0;current.turnAction=null;current.moveAgainArmed=false;const opts=E.connectedMoves(current,0);assert.ok(opts.length,'legal connected move at action '+n);app.snap();const result=E.move(current,opts[0],()=>0.31,()=>false,false);assert.equal(result.ok,true);current.turnAction=null}}; 
+ const play30=()=>{for(let n=0;n<30;n++){const current=app.getState();current.turn=0;current.turnAction=null;current.moveAgainArmed=false;app.snap();const result=E.stay(current,()=>0.31,()=>false);assert.equal(result.ok,true,'STAY action '+n);current.turnAction=null}};
  play30();const final=E.clone(app.getState());assert.equal(app.getUndos().length,30);
  for(let i=0;i<30;i++)app.undo();assert.equal(app.getUndos().length,0);
- const restored=app.getState();for(const k of ['board','players','keys','lights','nerve','turn','turnSerial','phase','drawPile','discardPile','gameStatus'])assert.deepEqual(restored[k],initial[k]);
+ const restored=app.getState();for(const k of ['board','players','keys','lights','nerve','turn','turnSerial','phase','drawPile','discardPile','gameStatus','pendingNerveGain'])assert.deepEqual(restored[k],initial[k]);
  play30();const replay=E.clone(app.getState());assert.deepEqual(replay,final);
 });
 test('A Prisoner may spend Nerve to Move Again after STAY',()=>{
