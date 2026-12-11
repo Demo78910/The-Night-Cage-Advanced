@@ -47,6 +47,13 @@ function tileSvg(t){
  if(t.crumbling)x+='<path d="M13 14L25 24 19 35M87 14L75 24 81 35M13 86L25 76 19 65M87 86L75 76 81 65M48 5L44 17 53 22" stroke="#d9a45c" stroke-width="2.4" fill="none"/>';
  return x+'</svg>';
 }
+
+function renderTileReference(){
+ const host=document.getElementById('tileReferenceGrid');if(!host)return;
+ const tiles=[['start','Start Tile',4],['gate','Gate',4],['key','Key',6],['straight','Straight',10],['tee','T-Bend',32],['cross','Crossroads',14],['wax','Wax Eater',12]];
+ host.innerHTML=tiles.map(([type,name,count])=>'<div class="tile-reference-card"><div class="tile-reference-art">'+tileSvg({...E.makeTile(type,'REFERENCE',false),rot:0,crumbling:false})+'</div><b>'+name+'</b><small>'+count+' ใบ</small></div>').join('');
+}
+
 function prisonerTokenSvg(j){
  const fills=['#e6b83d','#a88bd2','#c65e5d','#6394cb'],fill=fills[j]||'#c6b28a';
  return '<span class="piece prisoner-token p'+j+'" aria-label="Prisoner '+(j+1)+'"><svg viewBox="0 0 48 52" aria-hidden="true"><path d="M5 45C7 31 11 25 17 22L13 14 18 5 30 5 35 14 31 22C38 26 42 34 43 45Z" fill="'+fill+'" stroke="#f7e4bd" stroke-width="2"/><path d="M13 17C13 7 20 2 25 2S37 8 35 18L30 27H18Z" fill="#17120f" stroke="'+fill+'" stroke-width="2"/><path d="M19 20Q24 15 29 20L28 28H20Z" fill="#080808"/><path d="M10 42Q24 34 38 42" fill="none" stroke="#fff0cf" stroke-opacity=".55" stroke-width="2"/></svg><b>'+(j+1)+'</b></span>';
@@ -197,6 +204,7 @@ function render(){
  if(state.pendingManualDraw){const opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}];if(!opts.some(o=>o.index===selected))selected=opts[0]?.index??state.pendingManualDraw.index}
  const board=document.getElementById('board'),moves=new Set(legal()),lit=E.litSet(state);board.innerHTML='<span class="board-axis corner"></span>'+['A','B','C','D','E','F'].map(v=>'<span class="board-axis">'+v+'</span>').join('');
  for(let i=0;i<36;i++){if(i%6===0){const axis=document.createElement('span');axis.className='board-axis row-axis';axis.textContent=String(Math.floor(i/6)+1);board.appendChild(axis)}const t=state.board[i],ps=state.players.map((p,j)=>p===i?j:null).filter(j=>j!==null),b=document.createElement('button');b.className='cell'+(selected===i?' sel':'')+(moves.has(i)?' legal':'');b.type='button';let preview='';if(!t&&state.phase==='setup'&&selected===i)preview=tileSvg({...E.makeTile('start','PREVIEW'),rot:selectedRotation}).replace('<svg','<svg style="opacity:.68;filter:drop-shadow(0 0 5px #facc15)"');else if(!t&&state.pendingManualDraw&&selected===i){const type=document.getElementById('manualDrawType')?.value||'',opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}],target=opts.find(o=>o.index===i);if(type&&target&&E.orientations(type,target.dir).includes(manualPreviewRotation))preview=tileSvg({...E.makeTile(type,'PREVIEW'),rot:manualPreviewRotation}).replace('<svg','<svg style="opacity:.72;filter:drop-shadow(0 0 5px #38bdf8)"')};b.innerHTML='<small>'+E.label(i)+'</small>'+(t?tileSvg(t):preview)+ps.map(j=>prisonerTokenSvg(j)).join('')+(ps.length?'<span style="position:absolute;right:2px;bottom:1px;font-size:9px;background:#111827;padding:1px 3px">'+ps.map(j=>j+1).join('/')+'</span>':'');b.onclick=()=>pick(i);board.appendChild(b)}
+ renderTileReference();
  document.getElementById('turnTitle').textContent=state.phase==='setup'?'SETUP '+(state.setupIndex+1)+'/4':'TURN '+N[current()];
  document.getElementById('round').textContent='Draw '+state.drawPile.length+' · Discard '+state.discardPile.length;
  document.getElementById('drawCount').textContent=state.drawPile.length;document.getElementById('discardCount').textContent=state.discardPile.length;updateManualDraw();
