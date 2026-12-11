@@ -29,7 +29,7 @@ function fresh(rng,controllers){
 }
 function note(s,msg){s.log.unshift(msg);if(s.log.length>100)s.log.length=100}
 function blocked(s){return s.pendingManualDraw||s.pendingPhysicalDraw?{ok:false,error:'หยิบไพ่จริงและบันทึกไพ่ก่อนดำเนินการต่อ'}:null}
-function queuePhysicalDraw(s,request){if(!s.pendingPhysicalDraw)s.pendingPhysicalDraw={queue:[]};s.pendingPhysicalDraw.queue.push(request);note(s,'หยิบไพ่จริงจากกองจั่ว · '+(request.reason||request.kind));return true}
+function queuePhysicalDraw(s,request){const pending=s.pendingPhysicalDraw?.queue?.length||0;if(s.drawPile.length<=pending)return false;if(!s.pendingPhysicalDraw)s.pendingPhysicalDraw={queue:[]};s.pendingPhysicalDraw.queue.push(request);note(s,'หยิบไพ่จริงจากกองจั่ว · '+(request.reason||request.kind));return true}
 function draw(s){if(!s.drawPile.length){s.finalFlickers=true;return null}let at=0;if(s.manualDrawType){const wanted=s.manualDrawType;s.manualDrawType=null;const found=s.drawPile.findIndex(t=>t.type===wanted);if(found>=0)at=found;else note(s,'ไทล์ที่เลือกหมดกองแล้ว · ระบบจั่วจากบนกองแทน')}const t=s.drawPile.splice(at,1)[0];if(!s.drawPile.length)s.finalFlickers=true;return t}
 function setManualDrawType(s,type){const allowed=['key','wax','gate','straight','tee','cross'];if(type&& !allowed.includes(type))return {ok:false,error:'ชนิดไทล์ไม่ถูกต้อง'};if(type&&!s.drawPile.some(t=>t.type===type))return {ok:false,error:'ไทล์ชนิดนี้หมดกองแล้ว'};s.manualDrawType=type||null;note(s,type?'กำหนดการจั่วครั้งถัดไป: '+type:'กลับไปจั่วอัตโนมัติ');return {ok:true}}
 function current(s){return s.turn%4}
@@ -137,7 +137,7 @@ function attack(s,triggered,rng,askBlock){
    const block=s.nerve[p]>0&&askBlock?!!askBlock(p,mi):false;
    if(block)s.nerve[p]--;
    const count=block?2:3;
-   if(s.physicalDrawMode!==false){for(let k=0;k<count&&s.drawPile.length;k++)queuePhysicalDraw(s,{kind:'discard',reason:'Wax Eater · '+LABELS[p]+' · '+(k+1)+'/'+count,discardedBy:'monster',target:p})}else for(let k=0;k<count;k++){const t=draw(s);if(!t)break;s.discardPile.push({...t,discardedBy:'monster',target:p})}
+   if(s.physicalDrawMode!==false){for(let k=0;k<count;k++)if(!queuePhysicalDraw(s,{kind:'discard',reason:'Wax Eater · '+LABELS[p]+' · '+(k+1)+'/'+count,discardedBy:'monster',target:p}))break}else for(let k=0;k<count;k++){const t=draw(s);if(!t)break;s.discardPile.push({...t,discardedBy:'monster',target:p})}
    s.lights[p]=false;events.push({prisoner:p,monster:mi,discarded:count,blocked:block});
    note(s,LABELS[p]+' ถูกโจมตี · ทิ้ง '+count+' แผ่น · LIGHTS OUT');
   }
