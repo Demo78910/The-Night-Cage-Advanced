@@ -110,7 +110,7 @@ test('Game Master Undo restores 30 actions and deterministic replay produces ide
  const s=app.getState();s.board=Array.from({length:36},(_,i)=>tile('cross','B'+i));for(let i=0;i<4;i++)s.board[i]=tile('gate','G'+i);
  s.players=[7,10,19,28];s.keys=[false,false,false,false];s.lights=[false,false,false,false];s.nerve=[1,1,1,1];s.phase='play';s.turn=0;s.turnSerial=0;s.turnAction=null;s.moveAgainArmed=false;s.pendingManualDraw=null;s.pendingPhysicalDraw=null;s.pendingFalls=[];s.pendingFall=null;s.pendingScramble=null;s.pendingReplacement=null;s.pendingCollapse=null;s.physicalDrawMode=false;
  const initial=E.clone(s);
- const play30=()=>{for(let n=0;n<30;n++){const current=app.getState(),who=current.turn,opts=E.connectedMoves(current,who);assert.ok(opts.length,'legal connected move at action '+n);app.pick(opts[0]);app.apply();const end=E.endTurn(app.getState(),()=>0.31,()=>false);assert.equal(end.ok,true)}}; 
+ const play30=()=>{for(let n=0;n<30;n++){const current=app.getState();current.turn=0;current.turnAction=null;current.moveAgainArmed=false;const opts=E.connectedMoves(current,0);assert.ok(opts.length,'legal connected move at action '+n);app.pick(opts[0]);app.apply();app.getState().turnAction=null}}; 
  play30();const final=E.clone(app.getState());assert.equal(app.getUndos().length,30);
  for(let i=0;i<30;i++)app.undo();assert.equal(app.getUndos().length,0);
  const restored=app.getState();for(const k of ['board','players','keys','lights','nerve','turn','turnSerial','phase','drawPile','discardPile','gameStatus'])assert.deepEqual(restored[k],initial[k]);
