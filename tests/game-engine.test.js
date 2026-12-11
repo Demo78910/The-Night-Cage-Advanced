@@ -5,7 +5,30 @@ require('../game-engine.js');
 const E = global.NightCageEngine;
 function seeded(seed=17){let x=seed;return ()=>((x=(x*48271)%2147483647)/2147483647)}
 function tile(type,id,rot=0,crumbling){return {...E.makeTile(type,id,crumbling),rot}}
-function playState(){const s=E.fresh(seeded());s.phase='play';return s}
+function playState(){const s=E.fresh(seeded());s.phase='play';s.physicalDrawMode=false;return s}
+test('Physical draw mode queues Wax Eater attack discards and consumes the actual reported tile types',()=>{
+ const s=playState();s.physicalDrawMode=true;s.board[0]=tile('wax','W');s.board[3]=tile('cross','P');s.players[0]=3;
+ const before=s.drawPile.length,discard=s.discardPile.length,events=E.attack(s,[0],seeded(),()=>false);
+ assert.equal(events[0].discarded,3);assert.equal(s.lights[0],false);assert.equal(s.drawPile.length,before);assert.equal(s.pendingPhysicalDraw.queue.length,3);
+ for(const type of ['key','tee','straight'])assert.equal(E.resolvePhysicalDraw(s,type,seeded(),()=>false).ok,true);
+ assert.equal(s.drawPile.length,before-3);assert.equal(s.discardPile.length,discard+3);assert.equal(s.pendingPhysicalDraw,null);
+});
+test('Physical STAY draw waits for the real tile and handles Wax Eater replacement',()=>{
+ const s=playState();s.physicalDrawMode=true;s.board[7]=tile('cross','S');s.board[8]=tile('straight','A',1);s.players[0]=7;
+ const before=s.drawPile.length;const r=E.stay(s,seeded(),()=>false);assert.equal(r.pendingPhysicalDraw,true);assert.equal(s.drawPile.length,before);
+ assert.equal(E.resolvePhysicalDraw(s,'wax',seeded(),()=>false).ok,true);assert.equal(s.drawPile.length,before-1);assert.equal(s.pendingPhysicalDraw,null);assert.ok(s.pendingReplacement);assert.deepEqual(s.pendingReplacement.candidates,[8]);
+});
+test('Physical Lights Out MOVE places the real drawn tile in the newly entered space',()=>{
+ const s=playState();s.physicalDrawMode=true;s.board[7]=tile('cross','S');s.players[0]=7;s.lights[0]=false;
+ const before=s.drawPile.length;const r=E.move(s,8,seeded(),()=>false,false);assert.equal(r.pendingPhysicalDraw,true);assert.equal(s.players[0],8);assert.equal(s.board[8],null);
+ assert.equal(E.resolvePhysicalDraw(s,'straight',seeded(),()=>false).ok,true);assert.equal(s.drawPile.length,before-1);assert.equal(s.board[8].type,'straight');assert.equal(E.connected(s.board,7,8),true);
+});
+test('Physical LAND and SCRAMBLE each wait for the actual tile before placing it',()=>{
+ const s=playState();s.physicalDrawMode=true;s.board[7]=tile('cross','S');s.players[0]=null;s.pendingFalls=[{prisoner:0,pitIndex:6,axis:'row',line:1,readyTurnSerial:0}];s.pendingFall=s.pendingFalls[0];
+ assert.equal(E.land(s,6,seeded(),()=>false).pendingPhysicalDraw,true);assert.equal(E.resolvePhysicalDraw(s,'key',seeded(),()=>false).ok,true);assert.equal(s.board[6].type,'key');assert.equal(s.players[0],6);assert.equal(s.keys[0],true);
+ const q=playState();q.physicalDrawMode=true;q.board[7]=tile('pit','P');q.pendingScramble={prisoner:0,from:7,canFall:false};q.phase='scramble';
+ assert.equal(E.scramble(q,8,seeded(),()=>false).pendingPhysicalDraw,true);assert.equal(E.resolvePhysicalDraw(q,'tee',seeded(),()=>false).ok,true);assert.equal(q.board[8].type,'tee');assert.equal(q.players[0],8);assert.equal(q.pendingScramble,null);
+});
 test('Standard Draw Stack has 74 tiles and Dized 1-4 player opening stack composition',()=>{for(const controllers of [1,2,3,4]){const s=E.fresh(seeded(controllers+1),controllers),counts=s.drawPile.reduce((a,t)=>(a[t.type]=(a[t.type]||0)+1,a),{}),opening=s.drawPile.slice(0,8),openingCounts=opening.reduce((a,t)=>(a[t.type]=(a[t.type]||0)+1,a),{});assert.equal(s.drawPile.length,74);assert.deepEqual(counts,{key:6,wax:12,gate:4,straight:10,tee:30,cross:12});assert.equal(new Set(s.drawPile.map(t=>t.id)).size,74);assert.equal(opening.length,8);assert.deepEqual(openingCounts,{tee:4,cross:2,straight:2});}});
 test('Start Tile has two adjacent exits and is Crumbling',()=>{const s=E.fresh(seeded(2));assert.equal(E.exits(E.makeTile('start','S')).length,2);assert.equal(E.makeTile('start','S').crumbling,true)});
 test('Four Prisoners complete their first-turn setup on unlit spaces',()=>{const s=E.fresh(seeded(3));s.manualDrawMode=false;for(const p of [0,9,27,18])assert.equal(E.startAt(s,p,seeded(p+3)).ok,true);assert.equal(s.phase,'play');assert.equal(s.players.every(p=>p!==null),true);for(const p of s.players){assert.equal(s.board[p].type,'start');assert.equal(E.exits(s.board[p]).length,2)}});
