@@ -147,3 +147,7 @@ label{color:#d6e0ed;font-weight:600}
 .draw-card.active{border:2px solid #f2cc72;background:linear-gradient(145deg,#4b4028,#263447);box-shadow:0 0 0 2px #f2cc7240}
 .draw-card:disabled{opacity:.35;filter:grayscale(1)}
 @media(min-width:600px){.draw-card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Game Master event and optional spoken guidance */
+#voiceToggle{min-height:46px;border-color:#8d7445;background:#26384c}
+#coachDetails{white-space:normal}
