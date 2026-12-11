@@ -157,3 +157,21 @@ test('Game Master legal cells hide MOVE after action and hide CHARGE when Nerve 
  const s=app.getState();s.phase='play';s.board[7]=tile('cross','A');s.board[8]=tile('cross','B');s.board[13]=tile('wax','W');s.players[0]=7;s.turnAction='move';s.moveAgainArmed=false;
  assert.deepEqual(app.legal(),[]);s.moveAgainArmed=true;s.nerve[0]=0;assert.deepEqual(app.legal(),[8]);
 });
+
+test('Manual draw preview offers every open target and places only the confirmed target and rotation',()=>{
+ const s=E.fresh(seeded(71));assert.equal(E.startAt(s,14,seeded(72),null,0).ok,true);
+ const options=s.pendingManualDraw.options;assert.ok(options.length>=1);
+ const chosen=options[options.length-1],rot=E.orientations('cross',chosen.dir).at(-1);
+ const before=E.clone(s.board);assert.equal(before[chosen.index],null);
+ const result=E.resolveManualDraw(s,'cross',{index:chosen.index,rot},seeded(73),()=>false);
+ assert.equal(result.ok,true);assert.equal(s.board[chosen.index].type,'cross');assert.equal(s.board[chosen.index].rot,rot);
+ for(let i=0;i<36;i++)if(i!==chosen.index)assert.deepEqual(s.board[i],before[i]);
+});
+test('Manual draw preview rejects invalid target or rotation without changing the pending state',()=>{
+ const s=E.fresh(seeded(74));assert.equal(E.startAt(s,14,seeded(75),null,0).ok,true);
+ const before=E.clone(s),option=s.pendingManualDraw.options[0];
+ assert.equal(E.resolveManualDraw(s,'straight',{index:option.index,rot:1},seeded(76),()=>false).ok,false);
+ assert.deepEqual(s,before);
+ assert.equal(E.resolveManualDraw(s,'straight',{index:35,rot:0},seeded(76),()=>false).ok,false);
+ assert.deepEqual(s,before);
+});
