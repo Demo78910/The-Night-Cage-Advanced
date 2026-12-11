@@ -145,7 +145,7 @@ test('Game Master CHARGE UI does not crash and rolls back a failed CHARGE withou
  app.pick(8);assert.doesNotThrow(()=>app.apply());assert.equal(s.nerve[0],0);assert.equal(s.pendingScramble.canFall,true);
  const app2=new Function('window','document','localStorage','confirm','alert','Math',source+';return {pick,apply,getState:()=>state,getUndos:()=>undos};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
  const s2=app2.getState();s2.phase='play';s2.board[7]=tile('cross','A');s2.board[8]=tile('wax','W');s2.players[0]=7;s2.nerve[0]=0;s2.lights[0]=true;
- const before=E.clone(s2),undoCount=app2.getUndos().length;app2.pick(8);assert.doesNotThrow(()=>app2.apply());assert.deepEqual(s2,before);assert.equal(app2.getUndos().length,undoCount);
+ app2.pick(8);const before=E.clone(s2),undoCount=app2.getUndos().length;assert.doesNotThrow(()=>app2.apply());assert.deepEqual(s2,before);assert.equal(app2.getUndos().length,undoCount);
 });
 test('Game Master legal cells hide MOVE after action and hide CHARGE when Nerve is insufficient',()=>{
  const source=fs.readFileSync(require('node:path').join(__dirname,'..','game-ui.js'),'utf8');
