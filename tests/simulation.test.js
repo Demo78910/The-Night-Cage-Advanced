@@ -153,9 +153,11 @@ function scriptedVictory(controllers,seed){
     const dest=path[1],r=E.move(s,dest,rng,()=>false,false);if(!r.ok)throw Error('route MOVE P'+who+' '+dest+': '+r.error);log.push('P'+who+' MOVE '+dest);
     if(dest===14&&s.pendingManualDraw){placeAt(s,'key',15,rng,3);placeAt(s,'key',20,rng,0);placeAt(s,'key',13,rng,1)}while(s.pendingManualDraw){const p=s.pendingManualDraw,opts=p.options||[{index:p.index,dir:p.dir}],o=opts[0],types=['tee','cross','straight'].filter(t=>s.drawPile.some(x=>x.type===t));if(!types.length)throw Error('no safe filler tile');const type=types[0],rots=E.orientations(type,o.dir);placeAt(s,type,o.index,rng,rots[0]);}
     if(!s.gameStatus&&s.nerve[who]>0&&s.turnAction==='move'){
-     const nextTarget=s.keys[who]?14:keyTargets[who],nextPath=pathTo(s,who,nextTarget);
-     if(nextPath&&nextPath.length>1&&!s.players.some((p,i)=>i!==who&&p===nextPath[1]&&s.board[nextPath[1]]?.type!=='gate')){
-      const spend=E.spendNerve(s,'move-again');if(spend.ok){const extra=E.move(s,nextPath[1],rng,()=>false,false);if(extra.ok){log.push('P'+who+' EXTRA MOVE '+nextPath[1]);while(s.pendingManualDraw){const p=s.pendingManualDraw,o=(p.options||[{index:p.index,dir:p.dir}])[0],types=['tee','cross','straight'].filter(t=>s.drawPile.some(x=>x.type===t));if(!types.length)throw Error('no safe filler tile');const type=types[0],rots=E.orientations(type,o.dir);placeAt(s,type,o.index,rng,rots[0]);}}}
+     let extraDest=null;
+     if(s.keys[who]&&s.board[s.players[who]]?.type==='key')extraDest=s.lastAction?.from;
+     else if(!(dest===14&&!s.keys[who])){const nextTarget=s.keys[who]?14:(s.board[keyTargets[who]]?.type==='key'?keyTargets[who]:14),nextPath=pathTo(s,who,nextTarget);if(nextPath&&nextPath.length>1)extraDest=nextPath[1]}
+     if(extraDest!==null&&!s.players.some((p,i)=>i!==who&&p===extraDest&&s.board[extraDest]?.type!=='gate')){
+      const spend=E.spendNerve(s,'move-again');if(spend.ok){const extra=E.move(s,extraDest,rng,()=>false,false);if(!extra.ok)throw Error('extra move failed: '+extra.error);log.push('P'+who+' EXTRA MOVE '+extraDest);if(s.pendingManualDraw)throw Error('unexpected pending draw after extra move')}
      }
     }
    }else{
