@@ -10,7 +10,7 @@ test('Standard Draw Stack has 74 tiles and correct opening stack',()=>{const s=E
 test('Start Tile has two adjacent exits and is Crumbling',()=>{const s=E.fresh(seeded(2));assert.equal(E.exits(E.makeTile('start','S')).length,2);assert.equal(E.makeTile('start','S').crumbling,true)});
 test('Four Prisoners complete their first-turn setup on unlit spaces',()=>{const s=E.fresh(seeded(3));s.manualDrawMode=false;for(const p of [0,9,27,18])assert.equal(E.startAt(s,p,seeded(p+3)).ok,true);assert.equal(s.phase,'play');assert.equal(s.players.every(p=>p!==null),true);for(const p of s.players){assert.equal(s.board[p].type,'start');assert.equal(E.exits(s.board[p]).length,2)}});
 test('Start Tile may be placed on any unoccupied space, even if illuminated',()=>{const s=E.fresh(seeded(4));s.board[14]=tile('start','S');s.players[0]=14;s.phase='setup';s.setupIndex=1;s.drawPile=[];assert.equal(E.isIlluminatedSpace(s,8),true);assert.equal(E.startAt(s,8,seeded(5)).ok,true)});
-test('Opening stack is fixed at eight passageway tiles for 1-4 players',()=>{for(const n of [1,2,3,4]){const s=E.fresh(seeded(n),n);assert.equal(s.drawPile.length,74);assert.deepEqual(s.drawPile.slice(0,8).reduce((a,t)=>(a[t.type]=(a[t.type]||0)+1,a),{}),{tee:4,cross:2,straight:2})}});
+test('Opening stack contains two randomly selected passageway tiles per human player',()=>{for(const n of [1,2,3,4]){const s=E.fresh(seeded(n),n),opening=s.drawPile.slice(0,2*n);assert.equal(s.drawPile.length,74);assert.equal(opening.length,2*n);assert.equal(opening.every(t=>['straight','tee','cross'].includes(t.type)),true);assert.equal(new Set(s.drawPile.map(t=>t.id)).size,74)}});
 test('Board wraps at all four edges',()=>{assert.equal(E.step(0,0),30);assert.equal(E.step(5,1),0);assert.equal(E.step(30,2),0);assert.equal(E.step(0,3),5)});
 test('Movement requires a connected passage and collapses the Crumbling tile left behind',()=>{const s=playState();s.board[7]=tile('start','S');s.board[8]=tile('straight','T',1);s.players[0]=7;const r=E.move(s,8,seeded(),()=>false,false);assert.equal(r.ok,true);assert.equal(s.board[7].type,'pit');assert.equal(s.players[0],8);assert.equal(E.move(s,9,seeded(),()=>false,false).ok,false)});
 test('Wax Eater attacks chain through connected lines',()=>{const s=playState();s.board[0]=tile('wax','W1');s.board[1]=tile('straight','S1',1);s.board[2]=tile('wax','W2');s.board[3]=tile('straight','S2',1);s.players[0]=3;const hits=E.attack(s,[0],seeded(),()=>false);assert.equal(hits.length,2);assert.equal(s.discardPile.length,6);assert.equal(s.lights[0],false)});
@@ -41,7 +41,7 @@ test('Game Master UI boots, starts a session and completes all four Start Tile p
  const s=app.getState();
  assert.equal(s.phase,'play',document.getElementById('message').textContent);assert.equal(s.sessionStarted,true);assert.equal(s.players.every(p=>p!==null),true);assert.equal(s.players.length,4);assert.equal(s.board[0].rot,1);
  assert.ok(localStorage.getItem('tnc-original-v3'));
- app=build();const restored=app.getState();assert.deepEqual(restored.players,s.players);assert.equal(restored.drawPile.length,s.drawPile.length);assert.equal(app.getSelected(),s.pendingManualDraw?(s.pendingManualDraw.options?.[0]?.index??s.pendingManualDraw.index):18);
+ app=build();const restored=app.getState();assert.deepEqual(restored.players,s.players);assert.equal(restored.drawPile.length,s.drawPile.length);assert.equal(app.getSelected(),s.ui.selected);
  app.undo();assert.equal(app.getState().players[3],null);
 });
 
