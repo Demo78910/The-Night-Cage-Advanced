@@ -145,7 +145,7 @@ test('All public turn actions are blocked without mutation while a manual draw i
   s=>E.land(s,1),s=>E.scramble(s,1),s=>E.fallFromScramble(s),s=>E.replaceWithWax(s,1),
   s=>E.passKey(s,0,1),s=>E.spendNerve(s,'move-again'),s=>E.removeForFlicker(s,1),s=>E.sustain(s)
  ];
- for(const call of calls){const s=playState();s.pendingManualDraw={who:0,index:1,dir:0};const before=E.clone(s);const result=call(s);assert.equal(result.ok,false);assert.equal(result.error,'เลือกไทล์ที่จั่วจริงก่อน');assert.deepEqual(s,before)}
+ for(const call of calls){const s=playState();s.pendingManualDraw={who:0,index:1,dir:0};const before=E.clone(s);const result=call(s);assert.equal(result.ok,false);assert.equal(result.error,'หยิบไพ่จริงและบันทึกไพ่ก่อนดำเนินการต่อ');assert.deepEqual(s,before)}
 });
 test('Pit Jump falls back to an existing tile only when the chosen line has no empty spaces',()=>{
  const s=playState();s.pendingFall={prisoner:0,pitIndex:6,axis:'row',line:1,readyTurnSerial:0};s.pendingFalls=[s.pendingFall];s.players[0]=null;
