@@ -8,7 +8,7 @@ function tile(type,id,rot=0,crumbling){return {...E.makeTile(type,id,crumbling),
 function playState(){const s=E.fresh(seeded());s.phase='play';return s}
 test('Standard Draw Stack has 74 tiles and correct opening stack',()=>{const s=E.fresh(seeded(1)),counts=s.drawPile.reduce((a,t)=>(a[t.type]=(a[t.type]||0)+1,a),{});assert.equal(s.drawPile.length,74);assert.deepEqual(counts,{key:6,wax:12,gate:4,straight:10,tee:30,cross:12});assert.equal(new Set(s.drawPile.map(t=>t.id)).size,74);assert.equal(s.drawPile.slice(0,2).length,2);assert.equal(s.drawPile.slice(0,2).every(t=>['straight','tee','cross'].includes(t.type)),true);});
 test('Start Tile has two adjacent exits and is Crumbling',()=>{const s=E.fresh(seeded(2));assert.equal(E.exits(E.makeTile('start','S')).length,2);assert.equal(E.makeTile('start','S').crumbling,true)});
-test('Four Prisoners complete their first-turn setup on unlit spaces',()=>{const s=E.fresh(seeded(3));for(const p of [0,9,27,18])assert.equal(E.startAt(s,p,seeded(p+3)).ok,true);assert.equal(s.phase,'play');assert.equal(s.players.every(p=>p!==null),true);for(const p of s.players){assert.equal(s.board[p].type,'start');assert.equal(E.exits(s.board[p]).length,2)}});
+test('Four Prisoners complete their first-turn setup on unlit spaces',()=>{const s=E.fresh(seeded(3));s.manualDrawMode=false;for(const p of [0,9,27,18])assert.equal(E.startAt(s,p,seeded(p+3)).ok,true);assert.equal(s.phase,'play');assert.equal(s.players.every(p=>p!==null),true);for(const p of s.players){assert.equal(s.board[p].type,'start');assert.equal(E.exits(s.board[p]).length,2)}});
 test('Start Tile may be placed on any unoccupied space, even if illuminated',()=>{const s=E.fresh(seeded(4));s.board[14]=tile('start','S');s.players[0]=14;s.phase='setup';s.setupIndex=1;s.drawPile=[];assert.equal(E.isIlluminatedSpace(s,8),true);assert.equal(E.startAt(s,8,seeded(5)).ok,true)});
 test('Opening stack is fixed at eight passageway tiles for 1-4 players',()=>{for(const n of [1,2,3,4]){const s=E.fresh(seeded(n),n);assert.equal(s.drawPile.length,74);assert.deepEqual(s.drawPile.slice(0,8).reduce((a,t)=>(a[t.type]=(a[t.type]||0)+1,a),{}),{tee:4,cross:2,straight:2})}});
 test('Board wraps at all four edges',()=>{assert.equal(E.step(0,0),30);assert.equal(E.step(5,1),0);assert.equal(E.step(30,2),0);assert.equal(E.step(0,3),5)});
@@ -103,7 +103,7 @@ test('Manual draw selection takes the requested tile type from the remaining dec
 test('Manual draw pauses path placement until the physical tile type is chosen',()=>{const s=E.fresh(seeded(41));const result=E.startAt(s,14,seeded(42),null,0);assert.equal(result.ok,true);assert.ok(s.pendingManualDraw);const pending=s.pendingManualDraw;const type=s.drawPile.find(t=>['key','wax','gate','straight','tee','cross'].includes(t.type)).type;const resolved=E.resolveManualDraw(s,type,seeded(43),null);assert.equal(resolved.ok,true);assert.equal(s.board[pending.index].type,type);});
 
 test('Move Again permits MOVE only; STAY cannot leave the turn armed',()=>{
- const s=playState();s.board[7]=tile('cross','A');s.board[8]=tile('cross','B');s.players[0]=7;s.nerve[0]=2;
+ const s=playState();s.manualDrawMode=false;s.board[7]=tile('cross','A');s.board[8]=tile('cross','B');s.players[0]=7;s.nerve[0]=2;
  assert.equal(E.move(s,8,seeded(),()=>false,false).ok,true);
  assert.equal(E.spendNerve(s,'move-again').ok,true);
  const before=E.clone(s),stay=E.stay(s,seeded(),()=>false);
