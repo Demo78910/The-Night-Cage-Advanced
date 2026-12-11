@@ -206,3 +206,9 @@ test('Manual draw preview rotation is UI-only and pending draws block unrelated 
  const boardBefore=E.clone(s.board);for(let i=0;i<4;i++)app.rotate();assert.deepEqual(s.board,boardBefore);
  const stateBefore=E.clone(s),undoCount=app.getUndos().length;app.stayTurn();app.nextTurn();assert.deepEqual(s,stateBefore);assert.equal(app.getUndos().length,undoCount);
 });
+
+test('Pit Jump existing-tile fallback excludes Pits and occupied non-Gate tiles',()=>{
+ const s=playState();s.pendingFall={prisoner:0,pitIndex:6,axis:'row',line:1,readyTurnSerial:0};s.pendingFalls=[s.pendingFall];s.players[0]=null;
+ s.board[6]=tile('cross','A');s.board[7]=tile('cross','B');s.board[8]=tile('pit','P');s.board[9]=tile('gate','G');s.board[10]=tile('cross','C');s.board[11]=tile('cross','D');s.players[1]=7;s.players[2]=9;
+ assert.deepEqual(E.landingSpaces(s),[6,9,10,11]);
+});
