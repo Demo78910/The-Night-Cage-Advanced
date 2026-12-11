@@ -73,7 +73,7 @@ function fillOpen(s,who,rng,askBlock){
  while(guard++<4&&s.lights[who]&&!s.pendingManualDraw){
   const open=openDirections(s,who);if(!open.length||!s.drawPile.length)break;
   const target=open[0];
-  if(s.manualDrawMode!==false){s.pendingManualDraw={who,index:target.index,dir:target.dir};note(s,'รอเลือกไทล์ที่จั่วจริงสำหรับ '+label(target.index));break}
+  if(s.manualDrawMode!==false){s.pendingManualDraw={who,index:target.index,dir:target.dir,options:open.map(o=>({index:o.index,dir:o.dir}))};note(s,'รอเลือกไทล์ที่จั่วจริงและตำแหน่งวาง');break}
   const tile=draw(s);if(!tile)break;
   if(!placeDrawn(s,target.index,target.dir,tile,rng)){s.discardPile.push({...tile,reason:'unplaceable'});continue}
   placed.push(target.index);
@@ -83,17 +83,26 @@ function fillOpen(s,who,rng,askBlock){
  if(s.drawPile.length===0)s.finalFlickers=true;
  return placed;
 }
-function resolveManualDraw(s,type,rng,askBlock){
+function resolveManualDraw(s,type,placementOrRng,rngOrAskBlock,maybeAskBlock){
  if(!s.pendingManualDraw)return {ok:false,error:'ไม่มีการจั่วที่รอเลือก'};
  const allowed=['key','wax','gate','straight','tee','cross'];if(!allowed.includes(type))return {ok:false,error:'เลือกชนิดไทล์ก่อน'};
+ const manualPlacement=!!placementOrRng&&typeof placementOrRng==='object';
+ const rng=manualPlacement?(rngOrAskBlock||Math.random):(placementOrRng||Math.random);
+ const askBlock=manualPlacement?maybeAskBlock:rngOrAskBlock;
+ const pending=s.pendingManualDraw,options=Array.isArray(pending.options)&&pending.options.length?pending.options:[{index:pending.index,dir:pending.dir}];
+ const choice=manualPlacement?placementOrRng:{index:pending.index,rot:null};
+ const target=options.find(o=>o.index===choice.index);
+ if(!target)return {ok:false,error:'เลือกช่องวางจากช่องเปิดที่ระบบไฮไลต์เท่านั้น'};
+ if(manualPlacement&&!orientations(type,target.dir).includes(choice.rot))return {ok:false,error:'ทิศทางไทล์นี้ไม่เชื่อมกับ Pathway'};
  const at=s.drawPile.findIndex(t=>t.type===type);if(at<0)return {ok:false,error:'ไทล์ชนิดนี้หมดกองแล้ว'};
- const pending=s.pendingManualDraw,tile=s.drawPile.splice(at,1)[0];s.pendingManualDraw=null;
- if(!placeDrawn(s,pending.index,pending.dir,tile,rng||Math.random)){s.discardPile.push({...tile,reason:'unplaceable'});return {ok:false,error:'วางไทล์ชนิดนี้ไม่ได้'}}
- note(s,'เลือกจั่ว '+type+' และวางที่ '+label(pending.index));if(type==='wax')note(s,'คำเตือน: พบ Wax Eater ที่ '+label(pending.index));
- const revealed=pending.index,near=[];for(let m=0;m<N;m++){if(m===revealed||s.board[m]?.type!=='wax')continue;if(monsterRays(s,m).has(revealed))near.push(m)}if(near.length)attack(s,near,rng||Math.random,askBlock||null);
- fillOpen(s,pending.who,rng||Math.random,askBlock||null);
+ const tile=s.drawPile.splice(at,1)[0];s.pendingManualDraw=null;
+ if(manualPlacement){tile.rot=choice.rot;s.board[target.index]=tile;note(s,'วาง '+type+' ที่ '+label(target.index)+' · หมุน '+(choice.rot*90)+'°')}
+ else if(!placeDrawn(s,target.index,target.dir,tile,rng)){s.discardPile.push({...tile,reason:'unplaceable'});return {ok:false,error:'วางไทล์ชนิดนี้ไม่ได้'}}
+ note(s,'เลือกจั่ว '+type+' และวางที่ '+label(target.index));if(type==='wax')note(s,'คำเตือน: พบ Wax Eater ที่ '+label(target.index));
+ const revealed=target.index,near=[];for(let m=0;m<N;m++){if(m===revealed||s.board[m]?.type!=='wax')continue;if(monsterRays(s,m).has(revealed))near.push(m)}if(near.length)attack(s,near,rng,askBlock||null);
+ fillOpen(s,pending.who,rng,askBlock||null);
  if(s.drawPile.length===0)s.finalFlickers=true;
- return {ok:true,placed:pending.index,pending:!!s.pendingManualDraw};
+ return {ok:true,placed:target.index,pending:!!s.pendingManualDraw};
 }
 function isIlluminatedSpace(s,index){for(let p=0;p<4;p++){const at=s.players[p];if(at==null||!s.lights[p]||!s.board[at])continue;if(exits(s.board[at]).some(d=>step(at,d)===index))return true}return false}
 function startAt(s,index,rng,askBlock,rotation){
