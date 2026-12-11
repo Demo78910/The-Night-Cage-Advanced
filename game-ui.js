@@ -98,7 +98,7 @@ function chooseFallAxis(a){if(state.pendingPhysicalDraw||state.pendingManualDraw
 function moveAgain(){if(state.pendingPhysicalDraw||state.pendingManualDraw){say('บันทึกไพ่จริงที่หยิบก่อน');return}snap();const r=E.spendNerve(state,'move-again');if(!r.ok){undos.pop();say(r.error)}else say('ใช้ Nerve แล้ว · MOVE เพิ่มอีกครั้ง');save();render()}
 function sustain(){if(state.pendingPhysicalDraw||state.pendingManualDraw){say('บันทึกไพ่จริงที่หยิบก่อน');return}snap();const r=E.sustain(state);if(!r.ok){undos.pop();say(r.error)}else say('SUSTAIN สำเร็จ · ข้าม Final Flickers รอบนี้');save();render()}
 function passKey(){const a=Number(document.getElementById('keyFrom').value),b=Number(document.getElementById('keyTo').value);snap();const r=E.passKey(state,a,b);if(!r.ok){undos.pop();say(r.error)}else say('ส่ง Key สำเร็จ');save();render()}
-function undo(){if(!undos.length){say('ไม่มีประวัติให้ย้อน');return}state=undos.pop();if(state.ui){selected=state.ui.selected??14;selectedRotation=state.ui.selectedRotation||0}save();render()}
+function undo(){if(!undos.length){say('ไม่มีประวัติให้ย้อน');return}state=undos.pop();if(state.ui){selected=state.ui.selected??14;selectedRotation=state.ui.selectedRotation||0;delete state.ui}save();render()}
 function resetGame(){startOriginalGame()}
 function setControllerCount(v){state.controllers=Math.max(1,Math.min(4,Number(v)||1));state.playerNames=Array.from({length:state.controllers},(_,i)=>state.playerNames?.[i]||'Player '+(i+1));state.owners=state.controllers===1?[0,0,0,0]:state.controllers===2?[0,0,1,1]:state.controllers===3?[0,1,2,0]:[0,1,2,3];save();render()}
 function assignOwner(i,v){state.owners[i]=Number(v);save();render()}
@@ -168,7 +168,7 @@ function coach(){
  document.getElementById('coachStatus').textContent=state.gameStatus?'GAME OVER':state.phase==='setup'?'SETUP':state.phase==='flicker'?'FINAL FLICKERS':state.pendingScramble?'SCRAMBLE':state.pendingReplacement?'REPLACE':fall?'PIT JUMP':'TURN';
  const voiceButton=document.getElementById('voiceToggle');if(voiceButton)voiceButton.textContent=voiceEnabled?'🔊 เสียง Game Master: เปิด':'🔇 เสียง Game Master: ปิด';
 }
-function organizeMobileLayout(){const board=document.getElementById('board');if(!board||board.dataset?.organized)return;const host=board.parentElement,stats=document.getElementById('stats')?.closest?.('.panel'),coach=document.getElementById('gameMasterCoach');if(stats&&host?.insertBefore)host.insertBefore(stats,board);if(coach&&host?.insertBefore)host.insertBefore(coach,board);if(board.dataset)board.dataset.organized='1'}
+let mobileLayoutOrganized=false;function organizeMobileLayout(){if(mobileLayoutOrganized)return;const board=document.getElementById('board');if(!board)return;const host=board.parentElement,stats=document.getElementById('stats')?.closest?.('.panel'),coach=document.getElementById('gameMasterCoach');if(stats&&host?.insertBefore)host.insertBefore(stats,board);if(coach&&host?.insertBefore)host.insertBefore(coach,board);mobileLayoutOrganized=true}
 function render(){
  if(state.pendingManualDraw){const opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}];if(!opts.some(o=>o.index===selected))selected=opts[0]?.index??state.pendingManualDraw.index}
  const board=document.getElementById('board'),moves=new Set(legal()),lit=E.litSet(state);board.innerHTML='';
