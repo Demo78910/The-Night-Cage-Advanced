@@ -137,7 +137,7 @@ function attack(s,triggered,rng,askBlock){
    const block=s.nerve[p]>0&&askBlock?!!askBlock(p,mi):false;
    if(block)s.nerve[p]--;
    const count=block?2:3;
-   if(s.physicalDrawMode!==false){for(let k=0;k<count;k++)if(!queuePhysicalDraw(s,{kind:'discard',reason:'Wax Eater · '+LABELS[p]+' · '+(k+1)+'/'+count,discardedBy:'monster',target:p}))break}else for(let k=0;k<count;k++){const t=draw(s);if(!t)break;s.discardPile.push({...t,discardedBy:'monster',target:p})}
+   if(s.physicalDrawMode!==false){for(let k=0;k<count;k++)if(!queuePhysicalDraw(s,{kind:'discard',reason:'Wax Eater · '+LABELS[p]+' · '+(k+1)+'/'+count,discardedBy:'monster',target:p,monster:mi}))break}else for(let k=0;k<count;k++){const t=draw(s);if(!t)break;s.discardPile.push({...t,discardedBy:'monster',target:p})}
    s.lights[p]=false;events.push({prisoner:p,monster:mi,discarded:count,blocked:block});
    note(s,LABELS[p]+' ถูกโจมตี · ทิ้ง '+count+' แผ่น · LIGHTS OUT');
   }
