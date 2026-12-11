@@ -282,3 +282,18 @@ h1:before{content:"";position:absolute;left:2px;top:50%;transform:translateY(-50
  #board{gap:3px!important;padding:6px!important}
  #board .cell{border-radius:5px!important}
 }
+
+/* Pre-game setup: editable physical deck composition and player count. */
+.game-setup-panel{border:2px solid #b18a51!important;background:linear-gradient(145deg,#211a14,#100e0c)!important;box-shadow:0 8px 24px #0008}
+.game-setup-panel>b{display:block;font-size:20px;color:#f3d49a;margin-bottom:8px}
+.game-setup-panel label{display:block;margin:10px 0 5px;color:#e9d6b7;font-size:14px}
+.game-setup-panel select,.game-setup-panel input{width:100%;min-height:46px;background:#171411;border:1px solid #806844;border-radius:10px;padding:10px;color:#f7ead5}
+.setup-count-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.setup-count-grid label{margin:0;padding:9px;border:1px solid #5d4932;border-radius:10px;background:#17130f}
+.setup-count-grid input{margin-top:6px;text-align:center;font-size:19px;font-weight:700}
+.setup-count-grid input:disabled{opacity:.5;background:#24201b;color:#b9aa96}
+.setup-fixed-info{display:grid;grid-template-columns:1fr 1.5fr;gap:7px 10px;margin:12px 0;padding:10px;border:1px solid #57432d;border-radius:10px;font-size:13px}
+.setup-fixed-info span{color:#b9aa96}.setup-fixed-info strong{color:#f0d8ae;text-align:right}
+.setup-total{margin:12px 0;padding:12px;border-radius:10px;background:#342515;color:#f7d99e;font-size:17px;font-weight:700;text-align:center}
+.game-setup-panel .wide{min-height:56px;font-size:18px}
+@media(max-width:430px){.setup-count-grid{gap:6px}.setup-count-grid label{padding:7px;font-size:13px}.setup-count-grid input{min-height:48px;font-size:20px}}
