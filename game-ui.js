@@ -166,6 +166,7 @@ function coach(){
  document.getElementById('coachInstruction').textContent=instruction;
  document.getElementById('coachDetails').innerHTML=details;
  document.getElementById('coachStatus').textContent=state.gameStatus?'GAME OVER':state.phase==='setup'?'SETUP':state.phase==='flicker'?'FINAL FLICKERS':state.pendingScramble?'SCRAMBLE':state.pendingReplacement?'REPLACE':fall?'PIT JUMP':'TURN';
+ const voiceButton=document.getElementById('voiceToggle');if(voiceButton)voiceButton.textContent=voiceEnabled?'🔊 เสียง Game Master: เปิด':'🔇 เสียง Game Master: ปิด';
 }
 function render(){
  if(state.pendingManualDraw){const opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}];if(!opts.some(o=>o.index===selected))selected=opts[0]?.index??state.pendingManualDraw.index}
