@@ -194,3 +194,15 @@ test('A storage quota error shows a warning without losing the in-memory game st
  const app=new Function('window','document','localStorage','confirm','alert','Math',source+';return {getState:()=>state};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
  assert.equal(app.getState().version,3);assert.equal(document.getElementById('bootError').style.display,'block');assert.match(document.getElementById('bootError').textContent,/quota exceeded/);
 });
+
+test('Manual draw preview rotation is UI-only and pending draws block unrelated turn controls',()=>{
+ const source=fs.readFileSync(require('node:path').join(__dirname,'..','game-ui.js'),'utf8'),elements=new Map();
+ const makeElement=()=>({innerHTML:'',textContent:'',value:'',className:'',style:{},checked:false,disabled:false,appendChild(){},setAttribute(){},click(){}});
+ const document={getElementById(id){if(!elements.has(id))elements.set(id,makeElement());return elements.get(id)},createElement(){return makeElement()}};
+ const store=new Map(),localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))},fakeMath=Object.create(Math);fakeMath.random=()=>0.31;
+ const app=new Function('window','document','localStorage','confirm','alert','Math',source+';return {pick,rotate,manualDrawTypeChanged,stayTurn,nextTurn,getState:()=>state,getUndos:()=>undos};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
+ const s=app.getState();s.phase='play';s.board[7]=tile('cross','A');s.players[0]=7;s.pendingManualDraw={who:0,index:8,dir:1,options:[{index:8,dir:1},{index:13,dir:2}]};
+ app.pick(8);document.getElementById('manualDrawType').value='straight';app.manualDrawTypeChanged();
+ const boardBefore=E.clone(s.board);for(let i=0;i<4;i++)app.rotate();assert.deepEqual(s.board,boardBefore);
+ const stateBefore=E.clone(s),undoCount=app.getUndos().length;app.stayTurn();app.nextTurn();assert.deepEqual(s,stateBefore);assert.equal(app.getUndos().length,undoCount);
+});
