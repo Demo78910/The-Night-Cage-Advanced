@@ -18,7 +18,7 @@ function speakGame(text){if(!voiceEnabled||!('speechSynthesis'in window))return;
 let voiceEnabled=localStorage.getItem('tnc-voice-enabled')==='true';
 function toggleGameVoice(){voiceEnabled=!voiceEnabled;localStorage.setItem('tnc-voice-enabled',String(voiceEnabled));const b=document.getElementById('voiceToggle');if(b)b.textContent=voiceEnabled?'🔊 เสียง Game Master: เปิด':'🔇 เสียง Game Master: ปิด';if(voiceEnabled)speakGame('เปิดเสียง Game Master แล้ว');else if('speechSynthesis'in window)speechSynthesis.cancel()}
 function current(){return state.turn%4}
-function askBlock(p,m){if(state.nerve[p]<=0)return false;const name='Prisoner '+(p+1)+' สี'+N[p],nerve=state.nerve[p],prompt='เหตุการณ์ Wax Eater โจมตี\\n'+name+' ถูกโจมตีจาก Wax Eater ที่ช่อง '+E.label(m)+'\\n\\n'+name+' มี Nerve '+nerve+' อัน\\n\\nกด ตกลง = ใช้ Nerve 1 อัน ลดจำนวนไพ่ที่ต้องทิ้งจาก 3 เหลือ 2 ใบ\\nกด ยกเลิก = ไม่ใช้ Nerve และต้องทิ้ง 3 ใบ\\n\\nต้องการใช้ Nerve ป้องกันหรือไม่?';say(name+' ถูก Wax Eater โจมตี · กำลังรอเลือกว่าจะใช้ Nerve หรือไม่');speakGame(name+' ถูก Wax Eater โจมตี ใช้ Nerve หนึ่งอันเพื่อลดการทิ้งจากสามใบเหลือสองใบ หรือไม่ใช้และทิ้งสามใบ');const use=confirm(prompt);const decision=name+(use?' ใช้ Nerve 1 · ทิ้ง 2 ใบ':' ไม่ใช้ Nerve · ทิ้ง 3 ใบ');state.log.unshift(decision);if(state.log.length>100)state.log.length=100;say(decision);speakGame(decision);return use}
+function askBlock(p,m){if(state.nerve[p]<=0)return false;const name='Prisoner '+(p+1)+' สี'+N[p],nerve=state.nerve[p],prompt='เหตุการณ์ Wax Eater โจมตี\\n'+name+' ถูกโจมตีจาก Wax Eater ที่ช่อง '+E.label(m)+'\\n\\n'+name+' มี Nerve '+nerve+' อัน\\n\\nกด ตกลง = ใช้ Nerve 1 อัน ลดจำนวนไพ่ที่ต้องทิ้งจาก 3 เหลือ 1 ใบ\\nกด ยกเลิก = ไม่ใช้ Nerve และต้องทิ้ง 3 ใบ\\n\\nต้องการใช้ Nerve ป้องกันหรือไม่?';say(name+' ถูก Wax Eater โจมตี · กำลังรอเลือกว่าจะใช้ Nerve หรือไม่');speakGame(name+' ถูก Wax Eater โจมตี ใช้ Nerve หนึ่งอันเพื่อลดการทิ้งจากสามใบเหลือหนึ่งใบ หรือไม่ใช้และทิ้งสามใบ');const use=confirm(prompt);const decision=name+(use?' ใช้ Nerve 1 · ทิ้ง 2 ใบ':' ไม่ใช้ Nerve · ทิ้ง 3 ใบ');state.log.unshift(decision);if(state.log.length>100)state.log.length=100;say(decision);speakGame(decision);return use}
 function tileSvg(t){
  const dirs=E.exits(t);let x='<svg viewBox="0 0 100 100"><rect x="2" y="2" width="96" height="96" rx="10" fill="'+(t.type==='wax'?'#6f3342':t.type==='gate'?'#3b7055':t.type==='key'?'#725c2d':t.type==='pit'?'#111827':'#d7dce6')+'"/>';
  dirs.forEach(d=>{let a=37,b=37,w=26,h=26;if(d===0){b=0;h=50}else if(d===1){a=50;w=50}else if(d===2){b=50;h=50}else{a=0;w=50}x+='<rect x="'+a+'" y="'+b+'" width="'+w+'" height="'+h+'" fill="'+(t.type==='pit'?'#374151':'#f1f5f9')+'"/>'});
@@ -168,6 +168,7 @@ function coach(){
  document.getElementById('coachStatus').textContent=state.gameStatus?'GAME OVER':state.phase==='setup'?'SETUP':state.phase==='flicker'?'FINAL FLICKERS':state.pendingScramble?'SCRAMBLE':state.pendingReplacement?'REPLACE':fall?'PIT JUMP':'TURN';
  const voiceButton=document.getElementById('voiceToggle');if(voiceButton)voiceButton.textContent=voiceEnabled?'🔊 เสียง Game Master: เปิด':'🔇 เสียง Game Master: ปิด';
 }
+function organizeMobileLayout(){const board=document.getElementById('board');if(!board||board.dataset.organized)return;const host=board.parentElement,stats=document.getElementById('stats')?.closest('.panel'),coach=document.getElementById('gameMasterCoach');if(stats)host.insertBefore(stats,board);if(coach)host.insertBefore(coach,board);board.dataset.organized='1'}
 function render(){
  if(state.pendingManualDraw){const opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}];if(!opts.some(o=>o.index===selected))selected=opts[0]?.index??state.pendingManualDraw.index}
  const board=document.getElementById('board'),moves=new Set(legal()),lit=E.litSet(state);board.innerHTML='';
@@ -201,4 +202,4 @@ function render(){
  const loadPanel=document.getElementById('loadDecision');if(loadPanel)loadPanel.style.display=loadDecisionPending?'block':'none';
  coach();previewSelectedMove();save();
 }
-try{render()}catch(e){const el=document.getElementById('bootError');el.style.display='block';el.textContent='Game Master error: '+e.message;console.error(e)}
+try{organizeMobileLayout();render()}catch(e){const el=document.getElementById('bootError');el.style.display='block';el.textContent='Game Master error: '+e.message;console.error(e)}
