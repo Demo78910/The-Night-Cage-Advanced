@@ -39,7 +39,7 @@ test('Game Master UI boots, starts a session and completes all four Start Tile p
  let app=build();app.startOriginalGame();const resolveDraws=()=>{let guard=0;while(app.getState().pendingManualDraw&&guard++<40){const opts=app.getState().pendingManualDraw.options||[{index:app.getState().pendingManualDraw.index}];app.pick(opts[0].index);document.getElementById('manualDrawType').value='tee';app.manualDrawTypeChanged();app.chooseDraw()}};app.pick(0);app.rotate();app.apply();resolveDraws();
  for(const p of [9,27,18]){app.pick(p);app.apply();resolveDraws()}
  const s=app.getState();
- assert.equal(s.phase,'play');assert.equal(s.sessionStarted,true);assert.equal(s.players.every(p=>p!==null),true);assert.equal(s.players.length,4);assert.equal(s.board[0].rot,1);
+ assert.equal(s.phase,'play',document.getElementById('message').textContent);assert.equal(s.sessionStarted,true);assert.equal(s.players.every(p=>p!==null),true);assert.equal(s.players.length,4);assert.equal(s.board[0].rot,1);
  assert.ok(localStorage.getItem('tnc-original-v3'));
  app=build();const restored=app.getState();assert.deepEqual(restored.players,s.players);assert.equal(restored.drawPile.length,s.drawPile.length);assert.equal(app.getSelected(),18);
  app.undo();assert.equal(app.getState().players[3],null);
