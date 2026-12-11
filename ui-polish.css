@@ -151,3 +151,53 @@ label{color:#d6e0ed;font-weight:600}
 /* Game Master event and optional spoken guidance */
 #voiceToggle{min-height:46px;border-color:#8d7445;background:#26384c}
 #coachDetails{white-space:normal}
+
+/* Mobile-first control redesign — larger targets, clear hierarchy, no overlapping bars. */
+:root{--bg:#090d15;--surface:#141d2b;--surface-2:#1b293a;--line:#3b5069;--gold:#f1cf83;--blue:#64c8f2}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{width:100%;max-width:620px;margin:0 auto;padding:12px 12px 42px;background:radial-gradient(ellipse at 50% -15%,#26384d 0,transparent 58%),#090d15;font-size:16px;line-height:1.5}
+h1{font-size:24px;text-align:center;letter-spacing:.04em;margin:4px 0}
+body>small{text-align:center;font-size:11px;letter-spacing:.1em;margin-bottom:12px}
+.panel{border:1px solid #344a63;border-radius:18px;padding:13px;margin:10px 0;background:linear-gradient(145deg,#1b2a3c,#111a27);box-shadow:0 8px 24px #0003}
+#turnTitle{font-size:18px;color:#ffda91}
+#round{font-size:12px;white-space:nowrap}
+#stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat{min-width:0;background:#202f42;border:1px solid #3b526b;border-radius:13px;padding:10px;font-size:13px;line-height:1.45}
+.stat b{font-size:15px}
+#gameMasterCoach{border:2px solid #c49a4c!important;background:linear-gradient(145deg,#26384d,#172333)!important;margin:8px 0 12px}
+#coachTitle{font-size:21px!important;line-height:1.25}
+#coachInstruction{font-size:15px;line-height:1.55!important}
+#coachDetails{font-size:13px!important;background:#0d1724!important;border:1px solid #33485f}
+#board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:7px;background:#080e17;border:1px solid #425a74;border-radius:15px;width:100%;touch-action:manipulation}
+#board .cell{aspect-ratio:1;min-width:0;min-height:0;padding:1px;border:1px solid #42546a;border-radius:8px;background:#202d3d;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center}
+#board .cell small{font-size:clamp(7px,1.9vw,10px);top:2px;left:3px;z-index:5;line-height:1;color:#d1d9e5}
+#board .cell svg{width:94%;height:94%;max-width:100%;max-height:100%;pointer-events:none}
+#board .cell.sel{outline:3px solid #ffd477!important;outline-offset:-3px;z-index:2}
+#board .cell.legal{box-shadow:inset 0 0 0 2px #46c8ef!important}
+#board .cell.placeable:after{font-size:21px}
+#board .piece{font-size:clamp(14px,4vw,22px);z-index:6}
+#manualDrawPlacementPanel{border:2px solid #45c8f2!important;border-radius:18px;background:linear-gradient(145deg,#1a3044,#111d2c)}
+#manualDrawCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.draw-card{min-width:0;min-height:126px;border-radius:15px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#21334a;border:1px solid #4b6581}
+.draw-card-art{width:68px;height:68px;display:block}
+.draw-card-art svg{width:100%;height:100%}
+.draw-card-name{font-size:15px;font-weight:750}
+.draw-card-count{font-size:12px;color:#c4d2e2}
+#manualDrawControls button,#phaseControls button,#quickActions button,#voiceToggle{min-height:50px;border-radius:12px;font-size:15px}
+#manualDrawPreview{width:84px!important;height:84px!important;flex:0 0 84px!important}
+#quickActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;margin:12px 0;border:1px solid #3a5069;border-radius:16px;background:#111b29}
+#quickActions button{width:100%;margin:0;min-width:0}
+#mainConfirm{background:#28658c;border-color:#53bde9;font-weight:800}
+#stayButton{background:#344b36;border-color:#739c78}
+#nextTurnButton{background:#34445a}
+#phaseControls{background:#182536}
+#phaseControls .row{gap:8px}
+#phaseControls .row button{flex:1}
+#simpleGuide{font-size:14px;line-height:1.45;background:#202f42;border:1px solid #405975;border-radius:12px;padding:10px}
+#message{font-size:14px;line-height:1.45;background:#101a28;border-radius:10px;padding:9px;min-height:0}
+#quickHint{font-size:12px;line-height:1.4}
+button,select{font-size:16px;touch-action:manipulation}
+button{min-height:44px}
+#voiceToggle{width:100%;margin:0}
+#history{max-height:240px;overflow:auto}
+@media(max-width:360px){body{padding-left:8px;padding-right:8px}#board{gap:3px;padding:5px}.stat{padding:8px;font-size:12px}.draw-card{min-height:112px}.draw-card-art{width:60px;height:60px}}
