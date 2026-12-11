@@ -18,7 +18,7 @@ function speakGame(text){if(!voiceEnabled||!('speechSynthesis'in window))return;
 let voiceEnabled=localStorage.getItem('tnc-voice-enabled')==='true';
 function toggleGameVoice(){voiceEnabled=!voiceEnabled;localStorage.setItem('tnc-voice-enabled',String(voiceEnabled));const b=document.getElementById('voiceToggle');if(b)b.textContent=voiceEnabled?'🔊 เสียง Game Master: เปิด':'🔇 เสียง Game Master: ปิด';if(voiceEnabled)speakGame('เปิดเสียง Game Master แล้ว');else if('speechSynthesis'in window)speechSynthesis.cancel()}
 function current(){return state.turn%4}
-function askBlock(p,m){if(state.nerve[p]<=0)return false;const name='Prisoner '+(p+1)+' สี'+N[p],nerve=state.nerve[p],prompt='เหตุการณ์ Wax Eater โจมตี\\n'+name+' ถูกโจมตีจาก Wax Eater ที่ช่อง '+E.label(m)+'\\n\\n'+name+' มี Nerve '+nerve+' อัน\\n\\nกด ตกลง = ใช้ Nerve 1 อัน ลดจำนวนไพ่ที่ต้องทิ้งจาก 3 เหลือ 1 ใบ\\nกด ยกเลิก = ไม่ใช้ Nerve และต้องทิ้ง 3 ใบ\\n\\nต้องการใช้ Nerve ป้องกันหรือไม่?';say(name+' ถูก Wax Eater โจมตี · กำลังรอเลือกว่าจะใช้ Nerve หรือไม่');speakGame(name+' ถูก Wax Eater โจมตี ใช้ Nerve หนึ่งอันเพื่อลดการทิ้งจากสามใบเหลือหนึ่งใบ หรือไม่ใช้และทิ้งสามใบ');const use=confirm(prompt);const decision=name+(use?' ใช้ Nerve 1 · ทิ้ง 2 ใบ':' ไม่ใช้ Nerve · ทิ้ง 3 ใบ');state.log.unshift(decision);if(state.log.length>100)state.log.length=100;say(decision);speakGame(decision);return use}
+function askBlock(p,m){if(state.nerve[p]<=0)return false;const name='Prisoner '+(p+1)+' สี'+N[p],nerve=state.nerve[p],prompt='เหตุการณ์ Wax Eater โจมตี\\n'+name+' ถูกโจมตีจาก Wax Eater ที่ช่อง '+E.label(m)+'\\n\\n'+name+' มี Nerve '+nerve+' อัน\\n\\nกด ตกลง = ใช้ Nerve 1 อัน ลดจำนวนไพ่ที่ต้องทิ้งจาก 3 เหลือ 1 ใบ\\nกด ยกเลิก = ไม่ใช้ Nerve และต้องทิ้ง 3 ใบ\\n\\nต้องการใช้ Nerve ป้องกันหรือไม่?';say(name+' ถูก Wax Eater โจมตี · กำลังรอเลือกว่าจะใช้ Nerve หรือไม่');speakGame(name+' ถูก Wax Eater โจมตี ใช้ Nerve หนึ่งอันเพื่อลดการทิ้งจากสามใบเหลือหนึ่งใบ หรือไม่ใช้และทิ้งสามใบ');const use=confirm(prompt);const decision=name+(use?' ใช้ Nerve 1 · ทิ้ง 1 ใบ':' ไม่ใช้ Nerve · ทิ้ง 3 ใบ');state.log.unshift(decision);if(state.log.length>100)state.log.length=100;say(decision);speakGame(decision);return use}
 function tileSvg(t){
  const dirs=E.exits(t),type=t.type||'straight';
  const gold='#d8bd87',light='#f2dfb7',dark='#090909';
@@ -91,6 +91,11 @@ function previewSelectedMove(){
  if(result.falling)items.push('<b>ผลต่อ:</b> Prisoner จะตก Pit และต้องเลือกแนว Pit Jump');
  if(sim.pendingManualDraw)items.push('ระบบจะหยุดรอให้คุณบันทึกไทล์จริงที่ต้องเปิดต่อ');
  items.push('<small>นี่คือการจำลองจากสถานะกระดานปัจจุบัน ยังไม่เปลี่ยนเกมจริงจนกด MOVE</small>');body.innerHTML=items.join('<br>');
+}
+function setActionMode(mode){
+ if(state.gameStatus||state.phase!=='play'||state.pendingPhysicalDraw||state.pendingManualDraw){say('รอ Game Master จัดการขั้นตอนปัจจุบันให้เสร็จก่อน');return}
+ if(mode==='move'){say('MOVE · แตะช่องที่มีกรอบไฮไลต์บนกระดาน แล้วกดยืนยัน');document.getElementById('board').scrollIntoView({behavior:'smooth',block:'center'});return}
+ if(mode==='charge'){say('CHARGE · เลือกช่อง Wax Eater ที่เชื่อมถึงได้ แล้วกดยืนยัน ระบบจะถามยืนยันการใช้ Nerve');document.getElementById('board').scrollIntoView({behavior:'smooth',block:'center'});return}
 }
 function pick(i){selected=i;if(state.pendingManualDraw){const opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}],target=opts.find(o=>o.index===i),rots=manualPreviewType&&target?E.orientations(manualPreviewType,target.dir):[];if(rots.length)manualPreviewRotation=rots[0]}render()}
 function startOriginalGame(){
