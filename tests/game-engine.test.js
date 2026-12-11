@@ -42,7 +42,7 @@ test('Game Master UI boots, starts a session and completes all four Start Tile p
  assert.equal(s.phase,'play',document.getElementById('message').textContent);assert.equal(s.sessionStarted,true);assert.equal(s.players.every(p=>p!==null),true);assert.equal(s.players.length,4);assert.equal(s.board[0].rot,1);
  assert.ok(localStorage.getItem('tnc-original-v3'));
  app=build();const restored=app.getState();assert.deepEqual(restored.players,s.players);assert.equal(restored.drawPile.length,s.drawPile.length);assert.equal(app.getSelected(),s.ui.selected);
- app.undo();assert.equal(app.getState().players[3],null);
+ app.undo();const undone=app.getState();assert.ok(undone.pendingManualDraw);assert.equal(undone.board[undone.pendingManualDraw.index],null);
 });
 
 test('A Prisoner may spend Nerve to Move Again after STAY',()=>{
