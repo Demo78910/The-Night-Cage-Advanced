@@ -1,7 +1,8 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const E=require('../game-engine.js');
+require('../game-engine.js');
+const E=global.NightCageEngine;
 
 function seeded(seed){let x=seed;return ()=>((x=(x*48271)%2147483647)/2147483647)}
 function pick(a,rng){return a[Math.floor(rng()*a.length)]}
