@@ -81,6 +81,17 @@ test('Game Master UI boots, starts a session and completes all four Start Tile p
  app.undo();const undone=app.getState();assert.ok(undone.pendingManualDraw);assert.equal(undone.board[undone.pendingManualDraw.index],null);
 });
 
+test('Game Master UI records the tile actually drawn for a physical draw request',()=>{
+ const source=fs.readFileSync(require('node:path').join(__dirname,'..','game-ui.js'),'utf8'),elements=new Map();
+ const makeElement=()=>({innerHTML:'',textContent:'',value:'',className:'',style:{},checked:false,disabled:false,appendChild(){},setAttribute(){}});
+ const document={getElementById(id){if(!elements.has(id))elements.set(id,makeElement());return elements.get(id)},createElement(){return makeElement()}};
+ const store=new Map(),localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))},fakeMath=Object.create(Math);fakeMath.random=()=>0.31;
+ const app=new Function('window','document','localStorage','confirm','alert','Math',source+';return {startOriginalGame,chooseDraw,manualDrawTypeChanged,getState:()=>state};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
+ app.startOriginalGame();const s=app.getState();s.board=Array(36).fill(null);s.board[7]=tile('cross','S');s.players=[7,null,null,null];s.phase='play';s.turn=0;s.turnAction=null;s.physicalDrawMode=true;
+ const before=s.drawPile.length;assert.equal(E.stay(s,seeded(),()=>false).pendingPhysicalDraw,true);
+ document.getElementById('manualDrawType').value='tee';app.manualDrawTypeChanged();app.chooseDraw();
+ assert.equal(s.pendingPhysicalDraw,null);assert.equal(s.drawPile.length,before-1);assert.equal(s.discardPile.at(-1).type,'tee');
+});
 test('A Prisoner may spend Nerve to Move Again after STAY',()=>{
  const s=playState();s.board[7]=tile('cross','A');s.board[8]=tile('cross','B');s.players[0]=7;s.nerve[0]=1;s.drawPile=[tile('tee','STAY'),...s.drawPile];
  assert.equal(E.stay(s,seeded(),()=>false).ok,true);
