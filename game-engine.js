@@ -14,18 +14,24 @@ function label(i){return String.fromCharCode(65+Math.floor(i/6))+(i%6+1)}
 function connected(board,a,b){if(a==null||b==null||!board[a]||!board[b])return false;for(const d of exits(board[a]))if(step(a,d)===b&&exits(board[b]).includes((d+2)%4))return true;return false}
 function makeTile(type,id,crumbling){return {type:type,rot:0,id:id,crumbling:crumbling===undefined?CRUMBLING.has(type):!!crumbling}}
 function shuffle(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function deck(rng,controllers){
- let all=[],id=1;const random=rng||Math.random;
- function add(type,n,crumbCount){for(let i=0;i<n;i++)all.push(makeTile(type,'T'+String(id++).padStart(3,'0'),i<(crumbCount||0)))}
- add('key',6,6);add('wax',12,0);add('gate',4,0);add('straight',10,10);add('tee',32,0);add('cross',14,0);
+const STANDARD_COUNTS={key:6,wax:12,gate:4,straight:10,tee:32,cross:14};
+function deck(rng,controllers,composition){
+ let all=[],id=1;const random=rng||Math.random,counts={...STANDARD_COUNTS,...(composition||{})};
+ for(const type of ['key','wax','gate','straight','tee','cross']){
+  const count=Math.max(0,Math.floor(Number(counts[type])||0));
+  const crumbCount=type==='key'||type==='straight'?count:0;
+  for(let i=0;i<count;i++)all.push(makeTile(type,'T'+String(id++).padStart(3,'0'),i<crumbCount));
+ }
  const opening=[...all.filter(t=>t.type==='tee').slice(0,4),...all.filter(t=>t.type==='cross').slice(0,2),...all.filter(t=>t.type==='straight').slice(0,2)];
  const openingIds=new Set(opening.map(t=>t.id));all=all.filter(t=>!openingIds.has(t.id));
  shuffle(opening,random);shuffle(all,random);
- return {drawPile:opening.concat(all),nextTileId:id};
+ return {drawPile:opening.concat(all),nextTileId:id,counts};
 }
-function fresh(rng,controllers){
- const controllerCount=Math.max(1,Math.min(4,Number(controllers)||1));const d=deck(rng||Math.random,controllerCount);
- return {version:3,mode:'standard',board:Array(N).fill(null),players:[null,null,null,null],keys:[false,false,false,false],lights:[true,true,true,true],nerve:[1,1,1,1],drawPile:d.drawPile,discardPile:[],nextTileId:d.nextTileId,turn:0,turnSerial:0,phase:'setup',setupIndex:0,pendingManualDraw:null,pendingPhysicalDraw:null,pendingFillPlayers:[],physicalDrawMode:true,manualDrawMode:true,setupPlaced:0,setupOpen:[],pendingFall:null,pendingFalls:[],turnAction:null,extraMoves:0,moveAgainArmed:false,finalFlickers:false,finalFlickersPending:false,flickerDoneThisTurn:false,pendingScramble:null,pendingReplacement:null,pendingCollapse:null,pendingNerveGain:[0,0,0,0],pendingKeyPass:null,gameStatus:null,gameReason:'',history:[],log:['เริ่มเกม Original Standard · 4 Prisoners · กระดาน 6×6'],controllers:controllerCount,owners:controllerCount===1?[0,0,0,0]:controllerCount===2?[0,0,1,1]:controllerCount===3?[0,1,2,0]:[0,1,2,3],playerNames:Array.from({length:controllerCount},(_,i)=>'Player '+(i+1)),lastAction:null};
+function fresh(rng,controllers,setup){
+ const controllerCount=Math.max(1,Math.min(4,Number(controllers)||1));
+ const counts={...STANDARD_COUNTS,...(setup?.counts||{})};
+ const d=deck(rng||Math.random,controllerCount,counts);
+ return {version:3,mode:'standard',deckMode:setup?.deckMode==='custom'?'custom':'standard',setupConfig:{counts:{...d.counts},startTiles:4,boardSize:6},board:Array(N).fill(null),players:[null,null,null,null],keys:[false,false,false,false],lights:[true,true,true,true],nerve:[1,1,1,1],drawPile:d.drawPile,discardPile:[],nextTileId:d.nextTileId,turn:0,turnSerial:0,phase:'setup',setupIndex:0,pendingManualDraw:null,pendingPhysicalDraw:null,pendingFillPlayers:[],physicalDrawMode:true,manualDrawMode:true,setupPlaced:0,setupOpen:[],pendingFall:null,pendingFalls:[],turnAction:null,extraMoves:0,moveAgainArmed:false,finalFlickers:false,finalFlickersPending:false,flickerDoneThisTurn:false,pendingScramble:null,pendingReplacement:null,pendingCollapse:null,pendingNerveGain:[0,0,0,0],pendingKeyPass:null,gameStatus:null,gameReason:'',history:[],log:['เริ่มเกม Original Standard · '+(setup?.deckMode==='custom'?'Custom Deck':'Standard Deck')+' · 4 Prisoners · กระดาน 6×6'],controllers:controllerCount,owners:controllerCount===1?[0,0,0,0]:controllerCount===2?[0,0,1,1]:controllerCount===3?[0,1,2,0]:[0,1,2,3],playerNames:Array.from({length:controllerCount},(_,i)=>'Player '+(i+1)),lastAction:null};
 }
 function note(s,msg){s.log.unshift(msg);if(s.log.length>100)s.log.length=100}
 function blocked(s){return s.pendingManualDraw||s.pendingPhysicalDraw?{ok:false,error:'หยิบไพ่จริงและบันทึกไพ่ก่อนดำเนินการต่อ'}:null}
