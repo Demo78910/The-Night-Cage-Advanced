@@ -18,8 +18,9 @@ function deck(rng,controllers){
  let all=[],id=1;const random=rng||Math.random;
  function add(type,n,crumbCount){for(let i=0;i<n;i++)all.push(makeTile(type,'T'+String(id++).padStart(3,'0'),i<(crumbCount||0)))}
  add('key',6,6);add('wax',12,0);add('gate',4,0);add('straight',10,10);add('tee',30,0);add('cross',12,0);
- shuffle(all,random);const opening=[];
- for(const [type,count] of [['tee',4],['cross',2],['straight',2]])for(let i=0;i<count;i++){const at=all.findIndex(t=>t.type===type);if(at<0)throw Error('Opening passage shortage: '+type);opening.push(all.splice(at,1)[0])}
+ const passageways=all.filter(t=>['straight','tee','cross'].includes(t.type));shuffle(passageways,random);
+ const openingIds=new Set(passageways.slice(0,2*Math.max(1,Math.min(4,Number(controllers)||1))).map(t=>t.id));
+ const opening=all.filter(t=>openingIds.has(t.id));all=all.filter(t=>!openingIds.has(t.id));
  shuffle(opening,random);shuffle(all,random);
  return {drawPile:opening.concat(all),nextTileId:id};
 }
