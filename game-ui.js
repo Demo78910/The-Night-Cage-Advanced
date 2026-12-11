@@ -7,9 +7,9 @@ if(savedRaw){try{state=JSON.parse(savedRaw)}catch(e){loadDecisionPending=true;lo
 if(!loadDecisionPending&&state&&(state.version!==3||!Array.isArray(state.board)||state.board.length!==36)){loadDecisionPending=true;loadBackupRaw=savedRaw}
 if(loadDecisionPending){loadBackupKey='tnc-original-backup-'+Date.now();try{localStorage.setItem(loadBackupKey,loadBackupRaw)}catch(e){}}
 if(!state||loadDecisionPending)state=E.fresh();
-if(state.ui){selected=state.ui.selected??14;selectedRotation=state.ui.selectedRotation||0}
+if(state.ui){selected=state.ui.selected??14;selectedRotation=state.ui.selectedRotation||0;delete state.ui}
 if(state.pendingManualDraw){const opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}];if(!opts.some(o=>o.index===selected))selected=opts[0]?.index??state.pendingManualDraw.index;manualPreviewRotation=0}
-function save(){if(loadDecisionPending)return;state.ui={selected,selectedRotation};try{localStorage.setItem('tnc-original-v3',JSON.stringify(state));localStorage.setItem('tnc-original-undo',JSON.stringify(undos.slice(-30)))}catch(e){const el=document.getElementById('bootError');el.style.display='block';el.textContent='บันทึกอัตโนมัติไม่สำเร็จ: '+e.message+' · สถานะเกมยังอยู่ในหน่วยความจำ'}}
+function save(){if(loadDecisionPending)return;const persisted=E.clone(state);persisted.ui={selected,selectedRotation};try{localStorage.setItem('tnc-original-v3',JSON.stringify(persisted));localStorage.setItem('tnc-original-undo',JSON.stringify(undos.slice(-30)))}catch(e){const el=document.getElementById('bootError');el.style.display='block';el.textContent='บันทึกอัตโนมัติไม่สำเร็จ: '+e.message+' · สถานะเกมยังอยู่ในหน่วยความจำ'}}
 function startNewGameAfterBackup(){loadDecisionPending=false;state=E.fresh(Math.random,state.controllers||1);state.sessionStarted=true;undos=[];selected=14;selectedRotation=0;save();render();say('เริ่มเกมใหม่แล้ว · ไฟล์สำรองเดิมยังเก็บไว้')}
 function downloadBackup(){if(!loadBackupRaw){say('ไม่พบข้อมูลสำรองในหน่วยความจำ');return}const a=document.createElement('a');a.href='data:application/json;charset=utf-8,'+encodeURIComponent(loadBackupRaw);a.download='tnc-original-backup.json';a.click()}
 function snap(){undos.push(E.clone(state));if(undos.length>30)undos.shift()}
@@ -168,7 +168,7 @@ function coach(){
  document.getElementById('coachStatus').textContent=state.gameStatus?'GAME OVER':state.phase==='setup'?'SETUP':state.phase==='flicker'?'FINAL FLICKERS':state.pendingScramble?'SCRAMBLE':state.pendingReplacement?'REPLACE':fall?'PIT JUMP':'TURN';
  const voiceButton=document.getElementById('voiceToggle');if(voiceButton)voiceButton.textContent=voiceEnabled?'🔊 เสียง Game Master: เปิด':'🔇 เสียง Game Master: ปิด';
 }
-function organizeMobileLayout(){const board=document.getElementById('board');if(!board||board.dataset.organized)return;const host=board.parentElement,stats=document.getElementById('stats')?.closest('.panel'),coach=document.getElementById('gameMasterCoach');if(stats)host.insertBefore(stats,board);if(coach)host.insertBefore(coach,board);board.dataset.organized='1'}
+function organizeMobileLayout(){const board=document.getElementById('board');if(!board||board.dataset?.organized)return;const host=board.parentElement,stats=document.getElementById('stats')?.closest?.('.panel'),coach=document.getElementById('gameMasterCoach');if(stats&&host?.insertBefore)host.insertBefore(stats,board);if(coach&&host?.insertBefore)host.insertBefore(coach,board);if(board.dataset)board.dataset.organized='1'}
 function render(){
  if(state.pendingManualDraw){const opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}];if(!opts.some(o=>o.index===selected))selected=opts[0]?.index??state.pendingManualDraw.index}
  const board=document.getElementById('board'),moves=new Set(legal()),lit=E.litSet(state);board.innerHTML='';
