@@ -1,0 +1,132 @@
+/* The Night Cage — mobile-first Game Master UI refresh
+   Presentation only: preserve engine logic, IDs, handlers, and save format. */
+:root{
+  color-scheme:dark;
+  --bg:#090d15;--surface:#141d2b;--surface-2:#1b293a;--surface-3:#22344a;
+  --line:#33465e;--text:#f3f6fb;--muted:#a9b8ca;--gold:#e9c778;
+  --blue:#6bb7e8;--green:#72c6a0;--danger:#e58d8d;
+  --radius:18px;--shadow:0 12px 32px rgba(0,0,0,.22)
+}
+*{box-sizing:border-box}
+html{background:var(--bg);scroll-behavior:smooth}
+body{
+  width:min(100%,900px);max-width:900px;margin:0 auto;padding:22px 18px 110px;
+  color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:15px;line-height:1.55;
+  background:radial-gradient(ellipse at 50% -18%,#26364b 0,transparent 55%),var(--bg)
+}
+h1{font-size:clamp(25px,5vw,36px);letter-spacing:.07em;font-weight:850;margin:8px 0 2px}
+body>small{display:block;color:var(--muted);letter-spacing:.12em;font-size:11px}
+.panel{
+  background:linear-gradient(145deg,rgba(27,41,58,.98),rgba(17,27,41,.98));
+  border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin:14px 0;
+  box-shadow:var(--shadow)
+}
+.panel>b{display:block;font-size:16px;font-weight:750;letter-spacing:.01em;margin-bottom:10px;color:#f5e6c1}
+.row{gap:9px}
+button,select,input{
+  min-height:44px;border:1px solid #49617d;border-radius:12px;padding:10px 13px;
+  background:#25364b;color:var(--text);font:inherit;line-height:1.25
+}
+button{font-weight:650;transition:background .15s,border-color .15s,transform .15s}
+button:active{transform:translateY(1px);background:#405b78}
+button:focus-visible,select:focus-visible,input:focus-visible{
+  outline:3px solid #8dcaf1;outline-offset:2px
+}
+button:disabled{opacity:.38;cursor:not-allowed;transform:none}
+button.primary{background:linear-gradient(135deg,#286b9c,#24547d);border-color:#5ba2d2;color:#fff}
+button.primary:active{background:#367eae}
+select{width:100%;min-width:0}
+label{color:#d6e0ed;font-weight:600}
+.muted,small{color:var(--muted)}
+.pill{background:#263b52;border:1px solid #47617d;color:#dceafa;border-radius:999px;padding:5px 10px;font-weight:650}
+#turnTitle{font-size:18px;font-weight:800;color:#f6dfaa}
+#round{font-variant-numeric:tabular-nums}
+#simpleGuide{
+  border:1px solid #47617d;background:linear-gradient(100deg,#213b52,#1a2c40);
+  border-radius:13px;padding:12px 14px;margin:12px 0;color:#e3edf7;font-size:14px
+}
+#board{
+  width:min(100%,650px);margin:14px auto 18px;gap:4px;padding:7px;
+  border:1px solid #455b73;border-radius:18px;
+  background:linear-gradient(145deg,#070b12,#182536);
+  box-shadow:inset 0 2px 18px rgba(0,0,0,.48),0 10px 28px rgba(0,0,0,.2)
+}
+#board .cell{
+  aspect-ratio:1;min-width:0;min-height:0;border:1px solid rgba(148,163,184,.14);
+  border-radius:8px;padding:1px;background:#202c3b;overflow:hidden
+}
+#board .cell small{font-size:clamp(8px,1.5vw,11px);top:3px;left:4px;color:#d0d9e5;opacity:.85}
+#board .cell svg{width:100%;height:100%;display:block}
+#board .cell.legal{box-shadow:inset 0 0 0 3px var(--blue)!important;background:#23445a}
+#board .cell.placeable{box-shadow:inset 0 0 0 3px #69c7d6!important;background:#1e4550}
+#board .cell.preview{box-shadow:inset 0 0 0 3px var(--gold)!important;background:#4a4028}
+#board .cell.sel{outline:3px solid var(--gold)!important;outline-offset:-3px}
+#board .piece{font-size:clamp(15px,3vw,23px);filter:drop-shadow(0 2px 3px #000)}
+#gameMasterCoach{
+  border:1px solid #9b7c3d!important;
+  background:linear-gradient(145deg,#263b50,#172536)!important;
+  box-shadow:0 14px 36px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.05)
+}
+#gameMasterCoach h2{font-size:clamp(21px,4vw,28px)!important;line-height:1.2;color:#f6d98f!important}
+#coachInstruction{font-size:15px;line-height:1.65!important;color:#f1f5f9}
+#coachDetails{background:#0c1521!important;border:1px solid #33465e;font-size:14px!important;line-height:1.7!important}
+#coachDetails strong{color:#f6d98f}
+#phaseControls{background:#101b29;border-color:#42566e}
+#phaseControls> b{margin-bottom:12px}
+#phaseControls button{min-height:46px}
+#quickActions{
+  position:sticky;bottom:8px;z-index:30;display:flex;gap:8px;flex-wrap:nowrap;
+  padding:9px;margin:14px -4px 8px;border:1px solid #536b85;border-radius:16px;
+  background:rgba(10,18,29,.94);backdrop-filter:blur(14px);box-shadow:0 8px 30px #0008
+}
+#quickActions button{flex:1;min-width:0;min-height:52px;padding:9px 7px;font-size:14px}
+#quickActions #mainConfirm{flex:1.35}
+#quickHint{font-size:13px;line-height:1.5;margin:8px 2px}
+#message{padding:10px 12px;border-radius:12px;background:#2a3545;color:#ffe3a1;min-height:44px}
+#originalDeckPanel{border-color:#8d7445;background:linear-gradient(145deg,#2b2b2a,#1c2631)}
+#drawCount,#discardCount{font-size:20px;color:#f5dfaa;font-variant-numeric:tabular-nums}
+#drawnTileNotice{padding:10px 12px;border-radius:11px;background:#101b29;border:1px solid #344b63;line-height:1.5}
+#manualDrawChooser,#manualDrawControls{margin-top:10px;padding:12px;border-radius:13px;background:#17283a;border:1px solid #46617b}
+#manualDrawConfirmButton{min-height:50px}
+#stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.stat{padding:12px;border-radius:13px;background:#1c2c3f;border:1px solid #3b5069;line-height:1.55}
+#controllerSetup .row{align-items:center}
+#controllerSetup .row>span{flex:0 0 90px}
+#history{max-height:340px;overflow:auto;padding-right:4px}
+#history>div{border-color:#34465b!important;line-height:1.5}
+#bootError{border:1px solid #e58d8d;background:#512b35!important;color:#ffe5e5}
+#loadDecision{background:#392c1b!important;border-color:#d5a84f!important}
+#decisionPreview{
+  display:none;margin:12px auto;max-width:650px;padding:14px;
+  border:1px solid #4d7895;border-radius:14px;background:#142b3d
+}
+#decisionPreview>b{display:block;color:#9ed8f5;margin-bottom:6px}
+#decisionPreviewBody{font-size:14px;line-height:1.65}
+#decisionPreviewBody small{display:block;margin-top:8px}
+#startTilePreview{border-radius:12px!important}
+#rotateStart,#fallChoice,#chooseRow,#chooseCol,#moveAgainButton,#sustainButton,#passKeyButton,#stayButton,#nextTurnButton{min-height:44px}
+#monsterGuide{line-height:1.65}
+#attackInfo{padding:9px 11px;border-radius:10px;background:#111d2b}
+@media(min-width:760px){
+  body{padding:28px 28px 120px}
+  .panel{padding:20px;margin:16px 0}
+  #stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #phaseControls .row{align-items:center}
+  #board{gap:5px;padding:9px}
+}
+@media(max-width:480px){
+  body{padding:14px 10px 100px;font-size:14px}
+  .panel{padding:13px;border-radius:15px;margin:10px 0}
+  #board{gap:3px;padding:5px;border-radius:14px;margin:10px auto 14px}
+  #board .cell{border-radius:5px}
+  #quickActions{gap:5px;padding:6px;margin-left:-2px;margin-right:-2px}
+  #quickActions button{font-size:12px;min-height:50px;padding:7px 4px}
+  #phaseControls .row{gap:6px}
+  #phaseControls .row>*{min-width:0}
+  #stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat{font-size:12px;padding:9px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}
+}
