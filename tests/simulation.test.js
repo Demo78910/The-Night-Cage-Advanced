@@ -108,3 +108,71 @@ test('Seeded policy-random full-game fuzz: 500 games for each 1-4 player count',
  assert.equal(totals.errors,0,'exceptions/action errors: '+JSON.stringify(failures));
  assert.equal(totals.invariantViolations,0,'invariant violations: '+JSON.stringify(failures));
 });
+
+function placeAt(s,type,index,rng,rot){
+ const p=s.pendingManualDraw;if(!p)throw Error('expected pending manual draw for '+type+' @ '+index);
+ const option=(p.options||[{index:p.index,dir:p.dir}]).find(o=>o.index===index);if(!option)throw Error('draw target '+index+' not in '+JSON.stringify(p.options));
+ const orientations=E.orientations(type,option.dir),chosen=rot===undefined?orientations[0]:rot;if(!orientations.includes(chosen))throw Error('invalid planned rotation '+chosen+' for '+type+' @ '+index);
+ const r=E.resolveManualDraw(s,type,{index,rot:chosen},rng,()=>false);if(!r.ok)throw Error('planned draw failed: '+r.error);
+}
+function moveAndPlace(s,dest,placements,rng){
+ const who=s.turn,r=E.move(s,dest,rng,()=>false,false);if(!r.ok)throw Error('script MOVE P'+who+' @ '+dest+': '+r.error);
+ for(const [type,index,rot] of placements||[])placeAt(s,type,index,rng,rot);
+ if(s.pendingManualDraw)throw Error('unresolved planned draw after MOVE P'+who);
+}
+function endScriptTurn(s,rng){const r=E.endTurn(s,rng,()=>false);if(!r.ok)throw Error('script END TURN: '+r.error)}
+function pathTo(s,who,target){
+ const start=s.players[who];if(start===null)return null;if(start===target)return [start];
+ const queue=[start],prev=new Map([[start,null]]);
+ while(queue.length){const at=queue.shift();for(const d of E.exits(s.board[at]||{type:'pit'})){
+  const next=E.step(at,d),tile=s.board[next];if(!tile||tile.type==='pit'||prev.has(next))continue;
+  if(!E.exits(tile).includes((d+2)%4))continue;
+  if(s.players.some((p,i)=>p===next&&i!==who)&&tile.type!=='gate')continue;
+  if(tile.type==='key'&&next!==target)continue;
+  prev.set(next,at);if(next===target){const path=[target];let p=at;while(p!==null){path.push(p);p=prev.get(p)}return path.reverse()}queue.push(next);
+ }}
+ return null;
+}
+function scriptedVictory(controllers,seed){
+ const rng=seeded(seed),s=E.fresh(rng,controllers),log=[];
+ const start=(index,rot,draws)=>{const r=E.startAt(s,index,rng,()=>false,rot);if(!r.ok)throw Error('START: '+r.error);for(const [type,target,rotation] of draws)placeAt(s,type,target,rng,rotation);if(s.pendingManualDraw)throw Error('unresolved setup draw')};
+ const act=(dest,draws)=>{moveAndPlace(s,dest,draws,rng);log.push('P'+s.turn+' MOVE '+dest);endScriptTurn(s,rng)};
+ try{
+  start(0,1,[['cross',1],['cross',6]]);
+  start(2,2,[['cross',8]]);
+  start(4,1,[['cross',5],['cross',10]]);
+  start(23,3,[['cross',17],['cross',22]]);
+  act(6,[['tee',7,0],['cross',12],['tee',11,2]]);
+  act(8,[['key',9,3],['gate',14,0]]);
+  act(10,[['straight',16,0]]);
+  act(17,[['straight',18,1]]);
+  // Put a prisoner on the central Gate; its four open passages are then filled
+  // with three Key tiles and one safe passageway using the public draw resolver.
+  while(s.turn!==1){const who=s.turn;E.setManualDrawType(s,'tee');const r=E.stay(s,rng,()=>false);if(!r.ok)throw Error('setup wait: '+r.error);endScriptTurn(s,rng);log.push('P'+who+' WAIT')}
+  moveAndPlace(s,14,[['key',15,3],['tee',20,0],['key',13,1]],rng);log.push('P1 MOVE GATE');endScriptTurn(s,rng);
+  const keyTargets=[9,13,15,20],max=220;
+  while(s.gameStatus!=='victory'&&log.length<max){
+   const who=s.turn,target=s.keys[who]?14:keyTargets[who],path=pathTo(s,who,target);
+   if(path&&path.length>1){
+    const dest=path[1],r=E.move(s,dest,rng,()=>false,false);if(!r.ok)throw Error('route MOVE P'+who+' '+dest+': '+r.error);log.push('P'+who+' MOVE '+dest);
+    while(s.pendingManualDraw){const p=s.pendingManualDraw,opts=p.options||[{index:p.index,dir:p.dir}],o=opts[0],types=['tee','cross','straight'].filter(t=>s.drawPile.some(x=>x.type===t));if(!types.length)throw Error('no safe filler tile');const type=types[0],rots=E.orientations(type,o.dir);placeAt(s,type,o.index,rng,rots[0]);}
+    if(!s.gameStatus&&s.nerve[who]>0&&s.turnAction==='move'){
+     const nextTarget=s.keys[who]?14:keyTargets[who],nextPath=pathTo(s,who,nextTarget);
+     if(nextPath&&nextPath.length>1&&!s.players.some((p,i)=>i!==who&&p===nextPath[1]&&s.board[nextPath[1]]?.type!=='gate')){
+      const spend=E.spendNerve(s,'move-again');if(spend.ok){const extra=E.move(s,nextPath[1],rng,()=>false,false);if(extra.ok){log.push('P'+who+' EXTRA MOVE '+nextPath[1]);while(s.pendingManualDraw){const p=s.pendingManualDraw,o=(p.options||[{index:p.index,dir:p.dir}])[0],types=['tee','cross','straight'].filter(t=>s.drawPile.some(x=>x.type===t));if(!types.length)throw Error('no safe filler tile');const type=types[0],rots=E.orientations(type,o.dir);placeAt(s,type,o.index,rng,rots[0]);}}}
+     }
+    }
+   }else{
+    if(s.players[who]===null)throw Error('unexpected falling prisoner');
+    if(s.board[s.players[who]]?.type==='key')throw Error('key holder has no route back');
+    E.setManualDrawType(s,'tee');const r=E.stay(s,rng,()=>false);if(!r.ok)throw Error('route wait P'+who+': '+r.error);log.push('P'+who+' STAY');
+   }
+   if(!s.gameStatus){const r=E.endTurn(s,rng,()=>false);if(!r.ok)throw Error('route end turn: '+r.error)}
+  }
+  if(s.gameStatus!=='victory')throw Error('script did not win; status='+s.gameStatus+' keys='+JSON.stringify(s.keys)+' players='+JSON.stringify(s.players));
+ }catch(e){e.message+='; last steps='+JSON.stringify(log.slice(-15));throw e}
+ return {status:s.gameStatus,keys:s.keys,players:s.players,steps:log.length};
+}
+test('Scripted Victory reaches the shared Gate through real engine actions for 1-4 controllers',()=>{
+ for(const controllers of [1,2,3,4]){const r=scriptedVictory(controllers,9000+controllers);assert.equal(r.status,'victory');assert.deepEqual(r.keys,[true,true,true,true]);assert.deepEqual(r.players,[14,14,14,14]);}
+});
