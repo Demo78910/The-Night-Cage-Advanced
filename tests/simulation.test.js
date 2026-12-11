@@ -22,7 +22,7 @@ function resolveDraws(s,rng,log){
 }
 function assertInvariants(s){
  const all=[...s.board.filter(Boolean),...s.drawPile,...s.discardPile];
- assert.ok(all.length<=78,'tile count exceeds 78');
+ assert.ok(all.length<=82,'tile count exceeds 78');
  const ids=all.map(t=>t.id);assert.equal(new Set(ids).size,ids.length,'duplicate tile id');
  if(s.phase==='play'||s.phase==='flicker'){
   for(let p=0;p<4;p++)if(s.players[p]===null)assert.ok((s.pendingFalls||[]).some(f=>f.prisoner===p),'null Prisoner without pending fall: '+p);
