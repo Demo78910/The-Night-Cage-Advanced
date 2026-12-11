@@ -142,20 +142,16 @@ function scriptedVictory(controllers,seed){
   start(2,2,[['cross',8]]);
   start(4,1,[['cross',5],['cross',10]]);
   start(23,3,[['cross',17],['cross',22]]);
-  act(6,[['tee',7,0],['cross',12],['tee',11,2]]);
-  act(8,[['key',9,3],['gate',14,0]]);
+  act(6,[['key',12,0],['tee',7,0],['tee',11,2]]);
+  act(8,[['straight',9,1],['gate',14,0]]);
   act(10,[['straight',16,0]]);
   act(17,[]);
-  // Put a prisoner on the central Gate; its four open passages are then filled
-  // with three Key tiles and one safe passageway using the public draw resolver.
-  while(s.turn!==1){const who=s.turn;E.setManualDrawType(s,'tee');const r=E.stay(s,rng,()=>false);if(!r.ok)throw Error('setup wait: '+r.error);endScriptTurn(s,rng);log.push('P'+who+' WAIT')}
-  moveAndPlace(s,14,[['key',15,3],['tee',20,0],['key',13,1]],rng);log.push('P1 MOVE GATE');endScriptTurn(s,rng);
-  const keyTargets=[9,13,15,20],max=220;
+  const keyTargets=[12,13,15,20],max=220;
   while(s.gameStatus!=='victory'&&log.length<max){
-   const who=s.turn,target=s.keys[who]?14:keyTargets[who],path=pathTo(s,who,target);
+   const who=s.turn,target=s.keys[who]?14:(s.board[keyTargets[who]]?.type==='key'?keyTargets[who]:14),path=pathTo(s,who,target);
    if(path&&path.length>1){
     const dest=path[1],r=E.move(s,dest,rng,()=>false,false);if(!r.ok)throw Error('route MOVE P'+who+' '+dest+': '+r.error);log.push('P'+who+' MOVE '+dest);
-    while(s.pendingManualDraw){const p=s.pendingManualDraw,opts=p.options||[{index:p.index,dir:p.dir}],o=opts[0],types=['tee','cross','straight'].filter(t=>s.drawPile.some(x=>x.type===t));if(!types.length)throw Error('no safe filler tile');const type=types[0],rots=E.orientations(type,o.dir);placeAt(s,type,o.index,rng,rots[0]);}
+    if(dest===14&&s.pendingManualDraw){placeAt(s,'key',15,rng,3);placeAt(s,'key',20,rng,0);placeAt(s,'key',13,rng,1)}while(s.pendingManualDraw){const p=s.pendingManualDraw,opts=p.options||[{index:p.index,dir:p.dir}],o=opts[0],types=['tee','cross','straight'].filter(t=>s.drawPile.some(x=>x.type===t));if(!types.length)throw Error('no safe filler tile');const type=types[0],rots=E.orientations(type,o.dir);placeAt(s,type,o.index,rng,rots[0]);}
     if(!s.gameStatus&&s.nerve[who]>0&&s.turnAction==='move'){
      const nextTarget=s.keys[who]?14:keyTargets[who],nextPath=pathTo(s,who,nextTarget);
      if(nextPath&&nextPath.length>1&&!s.players.some((p,i)=>i!==who&&p===nextPath[1]&&s.board[nextPath[1]]?.type!=='gate')){
