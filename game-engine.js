@@ -210,7 +210,7 @@ function connectedMoves(s,who){
  return exits(s.board[at]).map(d=>{const n=step(at,d),t=s.board[n];if(!t||!connected(s.board,at,n))return null;if(occupied(s,n,who)&&t.type!=='gate')return null;return n}).filter(x=>x!==null);
 }
 function legalEmptyMoves(s,who){
- const at=s.players[who];if(at==null||!s.board[at])return [];
+ const at=s.players[who];if(!s.drawPile.length||at==null||!s.board[at])return [];
  return exits(s.board[at]).map(d=>{const n=step(at,d);return !s.board[n]?n:null}).filter(x=>x!==null);
 }
 function move(s,dest,rng,askBlock,charge){
