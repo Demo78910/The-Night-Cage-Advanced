@@ -1,10 +1,17 @@
 'use strict';
 const E=window.NightCageEngine, C=['🟡','🟣','🔴','🔵'], N=['เหลือง','ม่วง','แดง','ฟ้า'];
-let state,selected=14,selectedRotation=0,undos=[];try{undos=JSON.parse(localStorage.getItem('tnc-original-undo'))||[]}catch(e){undos=[]}
-try{state=JSON.parse(localStorage.getItem('tnc-original-v3'))||E.fresh()}catch(e){state=E.fresh()}
-if(!state||state.version!==3||!Array.isArray(state.board)||state.board.length!==36)state=E.fresh();
+let state,selected=14,selectedRotation=0,manualPreviewRotation=0,manualPreviewType='',undos=[],loadDecisionPending=false,loadBackupRaw=null,loadBackupKey=null;
+try{undos=JSON.parse(localStorage.getItem('tnc-original-undo'))||[]}catch(e){undos=[]}
+const savedRaw=localStorage.getItem('tnc-original-v3');
+if(savedRaw){try{state=JSON.parse(savedRaw)}catch(e){loadDecisionPending=true;loadBackupRaw=savedRaw}}
+if(!loadDecisionPending&&state&&(state.version!==3||!Array.isArray(state.board)||state.board.length!==36)){loadDecisionPending=true;loadBackupRaw=savedRaw}
+if(loadDecisionPending){loadBackupKey='tnc-original-backup-'+Date.now();try{localStorage.setItem(loadBackupKey,loadBackupRaw)}catch(e){}}
+if(!state||loadDecisionPending)state=E.fresh();
 if(state.ui){selected=state.ui.selected??14;selectedRotation=state.ui.selectedRotation||0}
-function save(){state.ui={selected,selectedRotation};try{localStorage.setItem('tnc-original-v3',JSON.stringify(state));localStorage.setItem('tnc-original-undo',JSON.stringify(undos.slice(-30)))}catch(e){const el=document.getElementById('bootError');el.style.display='block';el.textContent='บันทึกอัตโนมัติไม่สำเร็จ: '+e.message+' · อย่าปิดหน้านี้จนกว่าจะคัดลอกสถานะเกม'}}
+if(state.pendingManualDraw){const opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}];if(!opts.some(o=>o.index===selected))selected=opts[0]?.index??state.pendingManualDraw.index;manualPreviewRotation=0}
+function save(){if(loadDecisionPending)return;state.ui={selected,selectedRotation};try{localStorage.setItem('tnc-original-v3',JSON.stringify(state));localStorage.setItem('tnc-original-undo',JSON.stringify(undos.slice(-30)))}catch(e){const el=document.getElementById('bootError');el.style.display='block';el.textContent='บันทึกอัตโนมัติไม่สำเร็จ: '+e.message+' · สถานะเกมยังอยู่ในหน่วยความจำ'}}
+function startNewGameAfterBackup(){loadDecisionPending=false;state=E.fresh(Math.random,state.controllers||1);state.sessionStarted=true;undos=[];selected=14;selectedRotation=0;save();render();say('เริ่มเกมใหม่แล้ว · ไฟล์สำรองเดิมยังเก็บไว้')}
+function downloadBackup(){if(!loadBackupRaw){say('ไม่พบข้อมูลสำรองในหน่วยความจำ');return}const a=document.createElement('a');a.href='data:application/json;charset=utf-8,'+encodeURIComponent(loadBackupRaw);a.download='tnc-original-backup.json';a.click()}
 function snap(){undos.push(E.clone(state));if(undos.length>30)undos.shift()}
 function say(t){document.getElementById('message').textContent=t}
 function current(){return state.turn%4}
@@ -19,42 +26,74 @@ function tileSvg(t){
 }
 function legal(){
  const who=current();
+ if(loadDecisionPending)return [];
+ if(state.pendingManualDraw){const opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}];return opts.map(o=>o.index)}
  if(state.phase==='setup')return state.board.map((t,i)=>!t?i:null).filter(i=>i!==null);
- if(state.phase==='flicker')return state.board.map((t,i)=>t?i:null).filter(i=>i!==null);
+ if(state.phase==='flicker'){const free=state.board.map((t,i)=>t&&!state.players.includes(i)?i:null).filter(i=>i!==null);return free.length?free:state.board.map((t,i)=>t?i:null).filter(i=>i!==null)}
  if(state.pendingScramble)return E.scrambleOptions(state);
  if(state.pendingReplacement)return state.pendingReplacement.candidates;
  if(state.pendingFall&&state.pendingFall.prisoner===who&&state.pendingFall.axis!==null&&state.pendingFall.readyTurnSerial<=state.turnSerial)return E.landingSpaces(state);
- if(state.phase==='play'&&state.players[who]!=null){const a=E.connectedMoves(state,who);return state.lights[who]?a:a.concat(E.legalEmptyMoves(state,who))}
+ if(state.phase==='play'&&state.players[who]!=null){if(state.turnAction&&!state.moveAgainArmed)return [];const a=E.connectedMoves(state,who);const moves=state.lights[who]?a:a.concat(E.legalEmptyMoves(state,who));return moves.filter(i=>!(state.board[i]?.type==='wax'&&state.lights[who]&&state.nerve[who]<1))}
  return [];
 }
-function pick(i){selected=i;render()}
+function previewSelectedMove(){
+ const panel=document.getElementById('decisionPreview'),body=document.getElementById('decisionPreviewBody');
+ if(!panel||!body)return;
+ const who=current(),from=state.players[who],dest=selected;
+ const canPreview=state.phase==='play'&&!state.gameStatus&&!state.pendingManualDraw&&!state.pendingScramble&&!state.pendingReplacement&&from!==null&&legal().includes(dest);
+ if(!canPreview){panel.style.display='none';return}
+ panel.style.display='block';
+ const tile=state.board[dest],charge=tile?.type==='wax'&&state.lights[who],items=[];
+ items.push('<b>ก่อนเดิน:</b> '+E.label(from)+' → '+E.label(dest));
+ if(!tile&&!state.lights[who]){items.push('ช่องนี้ว่าง · LIGHTS OUT จะต้องจั่วไทล์จริงมาวางที่ช่องนี้');items.push('<b>ผลหลังเปิดไทล์ยังไม่แน่นอน</b> จนกว่าคุณจะบอกชนิดไทล์ที่จั่วได้');body.innerHTML=items.join('<br>');return}
+ if(tile?.type==='wax'&&state.lights[who]){items.push('<b>พบ Wax Eater:</b> ต้องเลือก CHARGE และใช้ Nerve 1 ก่อนเดินเข้า');if(state.nerve[who]<1){items.push('Nerve ไม่พอ · เดินเข้าไม่ได้');body.innerHTML=items.join('<br>');return}}
+ const sim=E.clone(state),before=sim.log.length,result=E.move(sim,dest,()=>0.37,()=>false,!!charge);
+ if(!result.ok){items.push('ไม่สามารถเดินได้: '+result.error);body.innerHTML=items.join('<br>');return}
+ const newLogs=sim.log.slice(0,Math.max(0,sim.log.length-before));
+ if(sim.board[from]?.type==='pit')items.push('ช่องเดิม '+E.label(from)+' จะกลายเป็น Pit (เพราะเป็น Crumbling)');
+ if(tile?.type==='key')items.push('จะเก็บ Key ที่ '+E.label(dest));
+ if(tile?.type==='wax'){items.push('<b>อสูรโจมตี:</b> ระบบคำนวณแนวโจมตีและผลต่อ Prisoner จากกระดานปัจจุบัน');const hits=newLogs.filter(x=>x.includes('ถูกโจมตี'));items.push(hits.length?hits.join('<br>'):'ยังไม่มีผู้เล่นอยู่ในแนวโจมตีที่เชื่อมถึง');items.push('Wax Eater จะเปลี่ยนเป็น Pit · จากนั้นต้อง SCRAMBLE ไปช่องติดกัน'+(charge?' หรือเลือก FALL ได้เพราะ CHARGE':''))}
+ else{const hits=newLogs.filter(x=>x.includes('ถูกโจมตี'));if(hits.length)items.push('<b>ผลอสูร:</b> '+hits.join('<br>'));else items.push('ไม่มี Wax Eater โจมตีจากการเดินครั้งนี้');if(newLogs.some(x=>x.includes('LIGHTS OUT')))items.push('มี Prisoner ถูกทำให้ LIGHTS OUT')}
+ if(result.falling)items.push('<b>ผลต่อ:</b> Prisoner จะตก Pit และต้องเลือกแนว Pit Jump');
+ if(sim.pendingManualDraw)items.push('ระบบจะหยุดรอให้คุณบันทึกไทล์จริงที่ต้องเปิดต่อ');
+ items.push('<small>นี่คือการจำลองจากสถานะกระดานปัจจุบัน ยังไม่เปลี่ยนเกมจริงจนกด MOVE</small>');body.innerHTML=items.join('<br>');
+}
+function pick(i){selected=i;if(state.pendingManualDraw){const opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}],target=opts.find(o=>o.index===i),rots=manualPreviewType&&target?E.orientations(manualPreviewType,target.dir):[];if(rots.length)manualPreviewRotation=rots[0]}render()}
 function startOriginalGame(){
  if(state.sessionStarted&&!confirm('เริ่มเกมใหม่และแทนที่เกมปัจจุบัน?'))return;selectedRotation=0;
  const n=state.controllers||1,owners=state.owners||[0,1,2,3],names=state.playerNames||['Player 1'];
  snap();state=E.fresh(Math.random,n);state.sessionStarted=true;state.controllers=n;state.owners=owners;state.playerNames=names;selected=14;save();render();
 }
 function apply(){
- if(state.gameStatus){say('เกมจบแล้ว · เริ่มเกมใหม่เพื่อเล่นอีกครั้ง');return}if(state.pendingManualDraw){say('เลือกไทล์ที่จั่วจริงก่อน แล้วกดยืนยัน');return}
- snap();let r=null;
- if(state.phase==='setup'){r=E.startAt(state,selected,Math.random,askBlock,selectedRotation);selectedRotation=0}
- else if(state.pendingScramble)r=E.scramble(state,selected,Math.random,askBlock);
- else if(state.pendingReplacement)r=E.replaceWithWax(state,selected,Math.random,askBlock);
- else if(state.pendingFall&&state.pendingFall.prisoner===current()&&state.pendingFall.axis!==null)r=E.land(state,selected,Math.random,askBlock);
- else if(state.phase==='flicker')r=E.removeForFlicker(state,selected);
- else if(state.phase==='play'){const charge=state.board[selected]?.type==='wax'&&state.lights[who];if(charge&&!confirm('CHARGE เข้า Wax Eater ใช้ Nerve 1 และรับการโจมตีทันที ยืนยันหรือไม่?')){undos.pop();return}r=E.move(state,selected,Math.random,askBlock,charge)}
- if(r&&!r.ok){undos.pop();say('⚠ '+r.error)}else say(state.log[0]||'ดำเนินการแล้ว');
- save();render();
+ if(state.pendingPhysicalDraw){say('หยิบไพ่จริงและบันทึกในช่องกองจั่วก่อน');return}
+ if(loadDecisionPending){say('เลือกว่าจะเริ่มเกมใหม่หรือดาวน์โหลดข้อมูลสำรองก่อน');return}
+ if(state.gameStatus){say('เกมจบแล้ว · เริ่มเกมใหม่เพื่อเล่นอีกครั้ง');return}
+ if(state.pendingManualDraw){say('เลือกไทล์ที่จั่วจริงก่อน แล้วกดยืนยัน');return}
+ const before=E.clone(state),undoSnapshot=undos.slice();let pushed=false;
+ try{
+  snap();pushed=true;let r=null;const who=current();
+  if(state.phase==='setup'){r=E.startAt(state,selected,Math.random,askBlock,selectedRotation);selectedRotation=0}
+  else if(state.pendingScramble)r=E.scramble(state,selected,Math.random,askBlock);
+  else if(state.pendingReplacement)r=E.replaceWithWax(state,selected,Math.random,askBlock);
+  else if(state.pendingFall&&state.pendingFall.prisoner===who&&state.pendingFall.axis!==null)r=E.land(state,selected,Math.random,askBlock);
+  else if(state.phase==='flicker')r=E.removeForFlicker(state,selected);
+  else if(state.phase==='play'){const charge=state.board[selected]?.type==='wax'&&state.lights[who];if(charge&&!confirm('CHARGE เข้า Wax Eater ใช้ Nerve 1 และรับการโจมตีทันที ยืนยันหรือไม่?')){state=before;undos.splice(0,undos.length,...undoSnapshot);render();return}r=E.move(state,selected,Math.random,askBlock,charge)}
+  if(r&&!r.ok){state=before;undos.splice(0,undos.length,...undoSnapshot);say('⚠ '+r.error)}else say(state.log[0]||'ดำเนินการแล้ว');
+  save();render();
+ }catch(e){state=before;if(pushed)undos.splice(0,undos.length,...undoSnapshot);say('⚠ '+e.message);render()}
 }
 function stayTurn(){
+ if(loadDecisionPending||state.pendingManualDraw||state.pendingPhysicalDraw){say('จัดการข้อมูลสำรองหรือบันทึกไพ่จริงที่หยิบก่อน');return}
+ if(state.moveAgainArmed){say('Move Again ใช้ได้เฉพาะ MOVE');return}
  snap();const who=current();
  if(!state.lights[who]){if(!confirm('LIGHTS OUT: ใช้ Nerve 1 เพื่อ STAY หรือไม่?')){undos.pop();return}const a=E.spendNerve(state,'stay-lights-out');if(!a.ok){undos.pop();say(a.error);return}}
  const r=E.stay(state,Math.random,askBlock);if(!r.ok){undos.pop();say(r.error)}else say('STAY เสร็จแล้ว · ตรวจ Pit / Darkness / Nerve');save();render();
 }
-function nextTurn(){snap();const r=E.endTurn(state,Math.random,askBlock);if(!r.ok){undos.pop();say(r.error)}else say(r.flicker?'FINAL FLICKERS · เลือก Tile ที่มีแสง 1 แผ่น':'เริ่มเทิร์น '+N[current()]);save();render()}
-function fallFromScramble(){snap();const r=E.fallFromScramble(state,Math.random,askBlock);if(!r.ok){undos.pop();say(r.error)}else say('เลือก FALL · Prisoner จะ LAND ในเทิร์นถัดไป');save();render()}
-function chooseFallAxis(a){snap();const r=E.chooseFallAxis(state,a);if(!r.ok){undos.pop();say(r.error)}else say('เลือกแนว '+(a==='row'?'แถว':'คอลัมน์')+' แล้ว · LAND เมื่อถึงเทิร์นถัดไป');save();render()}
-function moveAgain(){snap();const r=E.spendNerve(state,'move-again');if(!r.ok){undos.pop();say(r.error)}else say('ใช้ Nerve แล้ว · MOVE เพิ่มอีกครั้ง');save();render()}
-function sustain(){snap();const r=E.sustain(state);if(!r.ok){undos.pop();say(r.error)}else say('SUSTAIN สำเร็จ · ข้าม Final Flickers รอบนี้');save();render()}
+function nextTurn(){if(loadDecisionPending||state.pendingManualDraw||state.pendingPhysicalDraw){say('จัดการข้อมูลสำรองหรือบันทึกไพ่จริงที่หยิบก่อน');return}snap();const r=E.endTurn(state,Math.random,askBlock);if(!r.ok){undos.pop();say(r.error)}else say(r.flicker?'FINAL FLICKERS · เลือก Tile ที่มีแสง 1 แผ่น':'เริ่มเทิร์น '+N[current()]);save();render()}
+function fallFromScramble(){if(state.pendingPhysicalDraw||state.pendingManualDraw){say('บันทึกไพ่จริงที่หยิบก่อน');return}snap();const r=E.fallFromScramble(state,Math.random,askBlock);if(!r.ok){undos.pop();say(r.error)}else say('เลือก FALL · Prisoner จะ LAND ในเทิร์นถัดไป');save();render()}
+function chooseFallAxis(a){if(state.pendingPhysicalDraw||state.pendingManualDraw){say('บันทึกไพ่จริงที่หยิบก่อน');return}snap();const r=E.chooseFallAxis(state,a);if(!r.ok){undos.pop();say(r.error)}else say('เลือกแนว '+(a==='row'?'แถว':'คอลัมน์')+' แล้ว · LAND เมื่อถึงเทิร์นถัดไป');save();render()}
+function moveAgain(){if(state.pendingPhysicalDraw||state.pendingManualDraw){say('บันทึกไพ่จริงที่หยิบก่อน');return}snap();const r=E.spendNerve(state,'move-again');if(!r.ok){undos.pop();say(r.error)}else say('ใช้ Nerve แล้ว · MOVE เพิ่มอีกครั้ง');save();render()}
+function sustain(){if(state.pendingPhysicalDraw||state.pendingManualDraw){say('บันทึกไพ่จริงที่หยิบก่อน');return}snap();const r=E.sustain(state);if(!r.ok){undos.pop();say(r.error)}else say('SUSTAIN สำเร็จ · ข้าม Final Flickers รอบนี้');save();render()}
 function passKey(){const a=Number(document.getElementById('keyFrom').value),b=Number(document.getElementById('keyTo').value);snap();const r=E.passKey(state,a,b);if(!r.ok){undos.pop();say(r.error)}else say('ส่ง Key สำเร็จ');save();render()}
 function undo(){if(!undos.length){say('ไม่มีประวัติให้ย้อน');return}state=undos.pop();if(state.ui){selected=state.ui.selected??14;selectedRotation=state.ui.selectedRotation||0}save();render()}
 function resetGame(){startOriginalGame()}
@@ -64,12 +103,35 @@ function changeNerve(){say('Nerve จะเพิ่มหรือลดอั�
 function toggleKey(){say('Key จะได้รับอัตโนมัติเมื่อ Prisoner เดินเข้า Key Tile')}
 function toggleLight(){say('ระบบจัดการ LIGHTS OUT / RE-LIGHT อัตโนมัติ');render()}
 function adjust(){say('คลังไทล์ถูกล็อกตาม Standard Setup')}
-function chooseDraw(){const type=document.getElementById('manualDrawType')?.value||'';const r=E.resolveManualDraw(state,type,Math.random,askBlock);if(!r.ok){say(r.error);return}say('บันทึกไทล์ที่จั่วจริงแล้ว · '+E.label(r.placed));save();render()}
+function chooseDraw(){
+ if(loadDecisionPending)return;
+ const type=manualPreviewType||document.getElementById('manualDrawType')?.value||'';
+ if(state.pendingPhysicalDraw){
+  if(!type){say('หยิบไพ่จากกองจริงก่อน แล้วเลือกชนิดไพ่ที่หยิบได้');return}
+  const before=E.clone(state),undoSnapshot=undos.slice();snap();
+  const r=E.resolvePhysicalDraw(state,type,Math.random,askBlock);
+  if(!r.ok){state=before;undos.splice(0,undos.length,...undoSnapshot);say(r.error);save();render();return}
+  manualPreviewType='';say('บันทึกไพ่จริง '+tileTypeName(type)+(r.remaining?' · เหลืออีก '+r.remaining+' แผ่น':'')+(r.pending?' · ยังมีรายการจั่วต่อ':''));
+  save();render();return;
+ }
+ if(!state.pendingManualDraw){say('ตอนนี้ยังไม่มีรายการจั่ว · ระบบจะขอให้หยิบไพ่จริงเมื่อถึงจังหวะที่ต้องจั่ว');return}
+ const opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}];
+ if(!type){say('หยิบไพ่จากกองจริงก่อน แล้วเลือกชนิดไพ่ที่หยิบได้');return}
+ if(!opts.some(o=>o.index===selected)){say('เลือกช่องปลายทางที่ไฮไลต์ก่อน');return}
+ const target=opts.find(o=>o.index===selected),validRotations=target?E.orientations(type,target.dir):[];
+ if(!validRotations.includes(manualPreviewRotation))manualPreviewRotation=validRotations[0]??0;
+ const before=E.clone(state),undoSnapshot=undos.slice();snap();
+ const r=E.resolveManualDraw(state,type,{index:selected,rot:manualPreviewRotation},Math.random,askBlock);
+ if(!r.ok){state=before;undos.splice(0,undos.length,...undoSnapshot);say(r.error);save();render();return}
+ say('บันทึกไพ่จริง '+tileTypeName(type)+' ที่ '+E.label(r.placed)+' · หมุน '+(manualPreviewRotation*90)+'°');
+ manualPreviewRotation=0;manualPreviewType='';save();render();
+}
+function manualDrawTypeChanged(){const type=document.getElementById('manualDrawType')?.value||'';manualPreviewType=type;if(state.pendingPhysicalDraw){render();return}const opts=state.pendingManualDraw?.options||[{index:state.pendingManualDraw?.index,dir:state.pendingManualDraw?.dir}];const target=opts.find(o=>o.index===selected)||opts[0];const rots=type&&target?E.orientations(type,target.dir):[];manualPreviewRotation=rots[0]??0;render()}
 function tileTypeName(type){return ({key:'Key',wax:'Wax Eater',gate:'Gate',straight:'Straight',tee:'T-Bend',cross:'Crossroads'})[type]||type}
-function updateManualDraw(){const el=document.getElementById('manualDrawType');if(!el)return;const counts={};state.drawPile.forEach(t=>counts[t.type]=(counts[t.type]||0)+1);const labels=[['','สุ่มตามกองอัตโนมัติ'],['key','Key'],['wax','Wax Eater'],['gate','Gate'],['straight','Straight'],['tee','T-Bend'],['cross','Crossroads']];el.innerHTML=labels.map(([v,n])=>{const count=v?counts[v]||0:null;return '<option value="'+v+'" '+((state.manualDrawType||'')===v?'selected':'')+' '+(v&&!count?'disabled':'')+'>'+n+(v?' · '+count+' เหลือ':'')+'</option>'}).join('');const panel=document.getElementById('manualDrawControls');if(panel)panel.style.display=state.pendingManualDraw?'block':'none'}
-function drawNextTile(){say('ระบบจั่วไทล์อัตโนมัติ ไม่ต้องจั่วเอง')}
+function updateManualDraw(){const el=document.getElementById('manualDrawType');if(!el)return;const counts={};state.drawPile.forEach(t=>counts[t.type]=(counts[t.type]||0)+1);const labels=[['','เลือกชนิดไพ่ที่หยิบจริง'],['key','Key'],['wax','Wax Eater'],['gate','Gate'],['straight','Straight'],['tee','T-Bend'],['cross','Crossroads']];const selectedType=(state.pendingManualDraw||state.pendingPhysicalDraw)?manualPreviewType:(manualPreviewType||state.manualDrawType||'');el.innerHTML=labels.map(([v,n])=>{const count=v?counts[v]||0:null;return '<option value="'+v+'" '+(selectedType===v?'selected':'')+' '+(v&&!count?'disabled':'')+'>'+n+(v?' · '+count+' เหลือ':'')+'</option>'}).join('');const panel=document.getElementById('manualDrawControls');if(panel)panel.style.display=(state.pendingManualDraw||state.pendingPhysicalDraw)?'block':'none';const chooser=document.getElementById('manualDrawChooser');if(chooser)chooser.style.display=(state.pendingManualDraw||state.pendingPhysicalDraw)?'block':'none';const placementHint=document.getElementById('manualDrawPlacementHint');if(placementHint)placementHint.style.display=state.pendingManualDraw?'block':'none';const hint=document.getElementById('physicalDrawHint');if(hint){if(state.pendingPhysicalDraw){const q=state.pendingPhysicalDraw.queue||[],req=q[0];hint.textContent='หยิบไพ่จริง 1 แผ่นจากกองจั่ว · '+(req?.reason||'บันทึกไพ่ที่หยิบ')+(q.length>1?' · คิวทั้งหมด '+q.length+' แผ่น':'')+' · เลือกชนิดไพ่แล้วกดยืนยัน';hint.style.display='block'}else if(state.pendingManualDraw){hint.textContent='หยิบไพ่จริง 1 แผ่น · เลือกชนิดไพ่ ตำแหน่ง และทิศทางก่อนยืนยัน';hint.style.display='block'}else hint.style.display='none'}const confirm=document.getElementById('manualDrawConfirmButton');if(confirm)confirm.textContent=state.pendingPhysicalDraw?'ยืนยันไพ่จริงที่หยิบได้':'ยืนยันไพ่จริงและตำแหน่งวาง'}
+function drawNextTile(){say('เมื่อระบบขอจั่ว ให้หยิบจากกองจริงแล้วบันทึกชนิดไพ่ที่หยิบได้')}
 function choose(){render()}
-function rotate(){if(state.phase!=='setup'){say('หมุนได้เฉพาะตอนวาง Start Tile');return}selectedRotation=(selectedRotation+1)%4;say('หมุน Start Tile เป็น '+(selectedRotation*90)+'°');render()}
+function rotate(){if(state.pendingManualDraw){const type=document.getElementById('manualDrawType')?.value||'',opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}],target=opts.find(o=>o.index===selected)||opts[0],rots=type&&target?E.orientations(type,target.dir):[];if(!rots.length){say('เลือกชนิดไทล์ที่จั่วจริงก่อนหมุน');return}const at=rots.indexOf(manualPreviewRotation);manualPreviewRotation=rots[(at+1+rots.length)%rots.length];say('หมุนไทล์ตัวอย่างเป็น '+(manualPreviewRotation*90)+'°');render();return}if(state.phase!=='setup'){say('หมุนได้เฉพาะตอนวาง Start Tile หรือดูตัวอย่างไทล์ที่จั่ว');return}selectedRotation=(selectedRotation+1)%4;say('หมุน Start Tile เป็น '+(selectedRotation*90)+'°');render()}
 function setMode(){render()}
 function switchGameMode(){say('Original Standard เป็นโหมดหลัก · Advanced ปิดไว้เพื่อไม่ให้กติกาปะปน')}
 function previewAttack(){const t=state.board[selected];document.getElementById('attackInfo').textContent=t?.type==='wax'?'แนวโจมตี: '+Array.from(E.monsterRays(state,selected)).map(E.label).join(', '):'เลือกช่อง Wax Eater ก่อน'}
@@ -99,23 +161,24 @@ function coach(){
  document.getElementById('coachStatus').textContent=state.gameStatus?'GAME OVER':state.phase==='setup'?'SETUP':state.phase==='flicker'?'FINAL FLICKERS':state.pendingScramble?'SCRAMBLE':state.pendingReplacement?'REPLACE':fall?'PIT JUMP':'TURN';
 }
 function render(){
+ if(state.pendingManualDraw){const opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}];if(!opts.some(o=>o.index===selected))selected=opts[0]?.index??state.pendingManualDraw.index}
  const board=document.getElementById('board'),moves=new Set(legal()),lit=E.litSet(state);board.innerHTML='';
- for(let i=0;i<36;i++){const t=state.board[i],ps=state.players.map((p,j)=>p===i?j:null).filter(j=>j!==null),b=document.createElement('button');b.className='cell'+(selected===i?' sel':'')+(moves.has(i)?' legal':'');b.type='button';const preview=!t&&state.phase==='setup'&&selected===i?tileSvg({...E.makeTile('start','PREVIEW'),rot:selectedRotation}).replace('<svg','<svg style="opacity:.68;filter:drop-shadow(0 0 5px #facc15)"'):'';b.innerHTML='<small>'+E.label(i)+'</small>'+(t?tileSvg(t):preview)+ps.map(j=>'<span class="piece" style="color:'+['#fde047','#c4b5fd','#f87171','#60a5fa'][j]+'">●</span>').join('')+(ps.length?'<span style="position:absolute;right:2px;bottom:1px;font-size:9px;background:#111827;padding:1px 3px">'+ps.map(j=>j+1).join('/')+'</span>':'');b.onclick=()=>pick(i);board.appendChild(b)}
+ for(let i=0;i<36;i++){const t=state.board[i],ps=state.players.map((p,j)=>p===i?j:null).filter(j=>j!==null),b=document.createElement('button');b.className='cell'+(selected===i?' sel':'')+(moves.has(i)?' legal':'');b.type='button';let preview='';if(!t&&state.phase==='setup'&&selected===i)preview=tileSvg({...E.makeTile('start','PREVIEW'),rot:selectedRotation}).replace('<svg','<svg style="opacity:.68;filter:drop-shadow(0 0 5px #facc15)"');else if(!t&&state.pendingManualDraw&&selected===i){const type=document.getElementById('manualDrawType')?.value||'',opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}],target=opts.find(o=>o.index===i);if(type&&target&&E.orientations(type,target.dir).includes(manualPreviewRotation))preview=tileSvg({...E.makeTile(type,'PREVIEW'),rot:manualPreviewRotation}).replace('<svg','<svg style="opacity:.72;filter:drop-shadow(0 0 5px #38bdf8)"')};b.innerHTML='<small>'+E.label(i)+'</small>'+(t?tileSvg(t):preview)+ps.map(j=>'<span class="piece" style="color:'+['#fde047','#c4b5fd','#f87171','#60a5fa'][j]+'">●</span>').join('')+(ps.length?'<span style="position:absolute;right:2px;bottom:1px;font-size:9px;background:#111827;padding:1px 3px">'+ps.map(j=>j+1).join('/')+'</span>':'');b.onclick=()=>pick(i);board.appendChild(b)}
  document.getElementById('turnTitle').textContent=state.phase==='setup'?'SETUP '+(state.setupIndex+1)+'/4':'TURN '+N[current()];
  document.getElementById('round').textContent='Draw '+state.drawPile.length+' · Discard '+state.discardPile.length;
  document.getElementById('drawCount').textContent=state.drawPile.length;document.getElementById('discardCount').textContent=state.discardPile.length;updateManualDraw();
- document.getElementById('drawnTileNotice').textContent=state.pendingManualDraw?'รอคุณเลือกไทล์ที่จั่วจริง · ช่อง '+E.label(state.pendingManualDraw.index):state.phase==='setup'?'วาง Start Tile ตามลำดับ':state.finalFlickers?'Final Flickers · ไม่มีการจั่วใหม่':state.manualDrawType?'จั่วครั้งถัดไป: '+tileTypeName(state.manualDrawType):'เลือกชนิดไทล์สำหรับการจั่วครั้งถัดไปได้';
+ document.getElementById('drawnTileNotice').textContent=state.pendingPhysicalDraw?'รอหยิบไพ่จริง · '+(state.pendingPhysicalDraw.queue?.[0]?.reason||'บันทึกไพ่ที่หยิบ')+' · คิว '+(state.pendingPhysicalDraw.queue?.length||0):state.pendingManualDraw?'รอคุณเลือกไทล์ที่จั่วจริง · ช่อง '+E.label(state.pendingManualDraw.index):state.phase==='setup'?'วาง Start Tile ตามลำดับ':state.finalFlickers?'Final Flickers · ไม่มีการจั่วใหม่':state.manualDrawType?'จั่วครั้งถัดไป: '+tileTypeName(state.manualDrawType):'เลือกชนิดไทล์สำหรับการจั่วครั้งถัดไปได้';
  ['topModes','tilePicker','tileControls','tabPlace','tabMove','tabRemove','moveHelp','legacyTilePanel','legacyDrawPanel','inventoryPanel','manualStatsControls','manualLightControl','normalBtn','advancedBtn'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none'});
  const who=current(),activeFall=(state.pendingFalls||[]).find(f=>f.prisoner===who),fallAxisNeeded=!!activeFall&&activeFall.axis===null,fallReady=!!activeFall&&activeFall.axis!==null&&(activeFall.readyTurnSerial||0)<=(state.turnSerial||0),fallWaiting=!!activeFall&&activeFall.axis!==null&&(activeFall.readyTurnSerial||0)>(state.turnSerial||0);
- document.getElementById('rotateStart').style.display=state.phase==='setup'?'inline-flex':'none';document.getElementById('rotateStart').textContent='หมุน Start Tile '+(selectedRotation*90)+'°';const startPreview=document.getElementById('startTilePreview');if(startPreview){startPreview.innerHTML=tileSvg({...E.makeTile('start','PREVIEW'),rot:selectedRotation});startPreview.style.display=state.phase==='setup'?'flex':'none';}document.getElementById('fallChoice').style.display=state.pendingScramble?.canFall?'inline-flex':'none';document.getElementById('chooseRow').style.display=fallAxisNeeded?'inline-flex':'none';document.getElementById('chooseCol').style.display=fallAxisNeeded?'inline-flex':'none';
- document.getElementById('moveAgainButton').style.display=state.phase==='play'&&state.turnAction&&['move','stay'].includes(state.turnAction)&&!state.moveAgainArmed&&state.nerve[who]>0&&state.players[who]!==null&&!state.pendingScramble&&!state.pendingReplacement&&!state.pendingCollapse?'inline-flex':'none';
- document.getElementById('sustainButton').style.display=state.phase==='flicker'&&state.nerve[who]>0?'inline-flex':'none';document.getElementById('passKeyButton').style.display=state.phase==='play'&&state.keys.some(Boolean)&&!state.pendingScramble&&!state.pendingReplacement?'inline-flex':'none';
- document.getElementById('stayButton').style.display=state.phase==='play'&&(!state.turnAction||state.moveAgainArmed)&&state.players[who]!==null&&!state.pendingScramble&&!state.pendingReplacement&&!state.pendingCollapse&&(state.lights[who]||state.nerve[who]>0)?'inline-flex':'none';
- document.getElementById('nextTurnButton').style.display=state.phase==='play'&&!!state.turnAction&&!state.moveAgainArmed&&!state.pendingScramble&&!state.pendingReplacement&&!state.pendingCollapse&&(!activeFall||(activeFall.axis!==null&&(activeFall.readyTurnSerial||0)>(state.turnSerial||0)))?'inline-flex':'none';
- document.getElementById('simpleGuide').textContent=state.gameStatus?'เกมจบแล้ว':state.pendingManualDraw?'เลือกชนิดไทล์ที่คุณจั่วได้จากกองจริง':state.phase==='setup'?'เลือกช่องว่างเพื่อวาง Start Tile · หมุน '+(selectedRotation*90)+'°':state.pendingReplacement?'เลือก Tile เพื่อแทนที่ด้วย Wax Eater':state.pendingScramble?'เลือกช่อง SCRAMBLE หรือ FALL ถ้า CHARGE':fallAxisNeeded?'เลือกแถวหรือคอลัมน์สำหรับ Pit Jump':fallReady?'เลือกช่องว่างที่ยังไม่มีแสงเพื่อ LAND':fallWaiting?'เลือกแนวแล้ว · รอเทิร์นถัดไป':state.phase==='flicker'?'เลือก Tile ใดก็ได้ 1 แผ่น หรือใช้ Nerve Sustain':state.moveAgainArmed?'เลือก MOVE หรือ STAY เพิ่มอีกครั้ง':state.turnAction?'การกระทำเสร็จแล้ว · ใช้ Move Again หรือจบเทิร์น':!state.lights[who]?'LIGHTS OUT · ต้อง MOVE ทุกเทิร์น':'เลือก MOVE หรือ STAY';
+ document.getElementById('rotateStart').style.display=state.phase==='setup'||!!state.pendingManualDraw?'inline-flex':'none';document.getElementById('rotateStart').textContent=state.pendingManualDraw?'หมุนไทล์ตัวอย่าง '+(manualPreviewRotation*90)+'°':'หมุน Start Tile '+(selectedRotation*90)+'°';const startPreview=document.getElementById('startTilePreview');if(startPreview){startPreview.innerHTML=tileSvg({...E.makeTile('start','PREVIEW'),rot:selectedRotation});startPreview.style.display=state.phase==='setup'?'flex':'none';}document.getElementById('fallChoice').style.display=!state.pendingManualDraw&&!loadDecisionPending&&state.pendingScramble?.canFall?'inline-flex':'none';document.getElementById('chooseRow').style.display=!state.pendingManualDraw&&!loadDecisionPending&&fallAxisNeeded?'inline-flex':'none';document.getElementById('chooseCol').style.display=!state.pendingManualDraw&&!loadDecisionPending&&fallAxisNeeded?'inline-flex':'none';
+ document.getElementById('moveAgainButton').style.display=!state.pendingManualDraw&&!loadDecisionPending&&state.phase==='play'&&state.turnAction&&['move','stay'].includes(state.turnAction)&&!state.moveAgainArmed&&state.nerve[who]>0&&state.players[who]!==null&&!state.pendingScramble&&!state.pendingReplacement&&!state.pendingCollapse?'inline-flex':'none';
+ document.getElementById('sustainButton').style.display=!state.pendingManualDraw&&!loadDecisionPending&&state.phase==='flicker'&&state.nerve[who]>0?'inline-flex':'none';document.getElementById('passKeyButton').style.display=!state.pendingManualDraw&&!loadDecisionPending&&state.phase==='play'&&state.keys.some(Boolean)&&!state.pendingScramble&&!state.pendingReplacement?'inline-flex':'none';
+ document.getElementById('stayButton').style.display=!state.pendingManualDraw&&!loadDecisionPending&&state.phase==='play'&&!state.moveAgainArmed&&!state.turnAction&&state.players[who]!==null&&!state.pendingScramble&&!state.pendingReplacement&&!state.pendingCollapse&&(state.lights[who]||state.nerve[who]>0)?'inline-flex':'none';
+ document.getElementById('nextTurnButton').style.display=!state.pendingManualDraw&&!loadDecisionPending&&state.phase==='play'&&!!state.turnAction&&!state.moveAgainArmed&&!state.pendingScramble&&!state.pendingReplacement&&!state.pendingCollapse&&(!activeFall||(activeFall.axis!==null&&(activeFall.readyTurnSerial||0)>(state.turnSerial||0)))?'inline-flex':'none';
+ document.getElementById('simpleGuide').textContent=state.gameStatus?'เกมจบแล้ว':state.pendingPhysicalDraw?'หยิบไพ่จริงจากกองจั่ว แล้วเลือกชนิดไพ่เพื่อบันทึก':state.pendingManualDraw?'เลือกชนิดไทล์ที่คุณจั่วได้จากกองจริง':state.phase==='setup'?'เลือกช่องว่างเพื่อวาง Start Tile · หมุน '+(selectedRotation*90)+'°':state.pendingReplacement?'เลือก Tile เพื่อแทนที่ด้วย Wax Eater':state.pendingScramble?'เลือกช่อง SCRAMBLE หรือ FALL ถ้า CHARGE':fallAxisNeeded?'เลือกแถวหรือคอลัมน์สำหรับ Pit Jump':fallReady?'เลือกช่องว่างที่ยังไม่มีแสงเพื่อ LAND':fallWaiting?'เลือกแนวแล้ว · รอเทิร์นถัดไป':state.phase==='flicker'?'เลือก Tile ใดก็ได้ 1 แผ่น หรือใช้ Nerve Sustain':state.moveAgainArmed?'เลือก MOVE หรือ STAY เพิ่มอีกครั้ง':state.turnAction?'การกระทำเสร็จแล้ว · ใช้ Move Again หรือจบเทิร์น':!state.lights[who]?'LIGHTS OUT · ต้อง MOVE ทุกเทิร์น':'เลือก MOVE หรือ STAY';
  document.getElementById('drawnTileNotice').textContent=state.phase==='setup'?'Opening Stack '+(2*(state.controllers||1))+' แผ่น · วาง Start Tile ทีละ Prisoner':state.pendingScramble?'Wax Eater กลายเป็น Pit · ต้อง SCRAMBLE':state.pendingReplacement?'รอแทนที่ Tile ด้วย Wax Eater':fallReady?'LAND ในช่องว่างที่ยังไม่มีแสง':state.finalFlickers?'FINAL FLICKERS · ไม่มีการจั่วใหม่':'จั่วอัตโนมัติเมื่อมี Pathway เปิด';
- document.getElementById('mainConfirm').textContent=state.pendingManualDraw?'รอเลือกไทล์ที่จั่ว':state.phase==='setup'?'✓ วาง Start Tile':fallReady?'✓ LAND':state.pendingScramble?'✓ SCRAMBLE':state.pendingReplacement?'✓ แทนที่ Wax Eater':state.phase==='flicker'?'✓ ทิ้ง Tile':'✓ MOVE';
- document.getElementById('mainConfirm').disabled=!!state.gameStatus||!!state.pendingManualDraw||!moves.has(selected);
+ document.getElementById('mainConfirm').textContent=state.pendingPhysicalDraw?'รอหยิบและบันทึกไพ่จริง':state.pendingManualDraw?'รอเลือกไทล์ที่จั่ว':state.phase==='setup'?'✓ วาง Start Tile':fallReady?'✓ LAND':state.pendingScramble?'✓ SCRAMBLE':state.pendingReplacement?'✓ แทนที่ Wax Eater':state.phase==='flicker'?'✓ ทิ้ง Tile':'✓ MOVE';
+ document.getElementById('mainConfirm').disabled=!!state.gameStatus||!!state.pendingManualDraw||!!state.pendingPhysicalDraw||loadDecisionPending||!moves.has(selected);
  document.getElementById('phaseControls').style.display=state.gameStatus?'none':'block';
  document.getElementById('keyFrom').innerHTML=state.players.map((p,i)=>'<option value="'+i+'">'+N[i]+' '+(state.keys[i]?'🔑':'')+'</option>').join('');
  document.getElementById('keyTo').innerHTML=state.players.map((p,i)=>'<option value="'+i+'">'+N[i]+' '+(state.keys[i]?'🔑':'')+'</option>').join('');
@@ -127,6 +190,7 @@ function render(){
  document.getElementById('inventory').innerHTML=['key','wax','gate','straight','tee','cross'].map(k=>'<div class="row"><span>'+({key:'Key',wax:'Wax Eater',gate:'Gate',straight:'Straight',tee:'T',cross:'Four-way'})[k]+'</span><b>'+(counts[k]||0)+'</b></div>').join('');
  document.getElementById('light').checked=state.lights[current()];
  document.getElementById('modeDescription').textContent='ORIGINAL STANDARD · 4 PRISONERS · 6×6 · Solo Game Master';document.getElementById('modeLabel').textContent='Original Standard · ระบบจัดการกติกาและสถานะเกม';
- coach();save();
+ const loadPanel=document.getElementById('loadDecision');if(loadPanel)loadPanel.style.display=loadDecisionPending?'block':'none';
+ coach();previewSelectedMove();save();
 }
 try{render()}catch(e){const el=document.getElementById('bootError');el.style.display='block';el.textContent='Game Master error: '+e.message;console.error(e)}
