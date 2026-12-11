@@ -31,7 +31,7 @@ function assertInvariants(s){
  assert.equal((s.turnSerial||0)%4,s.turn,'turnSerial/turn mismatch');
 }
 function simulate(controllers,seed){
- const rng=seeded(seed),s=E.fresh(rng,controllers),log=[],maxSteps=600;
+ const rng=seeded(seed),s=E.fresh(rng,controllers),log=[],maxSteps=600;s.physicalDrawMode=false;
  let errors=0,invariantErrors=0,stuck=false,steps=0;
  try{
   for(let p=0;p<4;p++){
@@ -134,7 +134,7 @@ function pathTo(s,who,target){
  return null;
 }
 function scriptedVictory(controllers,seed){
- const rng=seeded(seed),s=E.fresh(rng,controllers),log=[];
+ const rng=seeded(seed),s=E.fresh(rng,controllers),log=[];s.physicalDrawMode=false;
  const start=(index,rot,draws)=>{const r=E.startAt(s,index,rng,()=>false,rot);if(!r.ok)throw Error('START P'+s.setupIndex+': '+r.error);for(const [type,target,rotation] of draws)placeAt(s,type,target,rng,rotation);if(s.pendingManualDraw)throw Error('unresolved setup draw')};
  const move=(dest,draws=[])=>{const who=s.turn,r=E.move(s,dest,rng,()=>false,false);if(!r.ok)throw Error('MOVE P'+who+' to '+dest+': '+r.error);log.push('P'+who+' MOVE '+dest);for(const [type,target,rotation] of draws)placeAt(s,type,target,rng,rotation);if(s.pendingManualDraw)throw Error('unresolved draw after P'+who+' MOVE')};
  const finish=()=>{const r=E.endTurn(s,rng,()=>false);if(!r.ok)throw Error('END TURN: '+r.error)};
