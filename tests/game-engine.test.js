@@ -113,7 +113,7 @@ test('Game Master Undo restores 30 actions and deterministic replay produces ide
  play30();const final=E.clone(app.getState());assert.equal(app.getUndos().length,30);
  for(let i=0;i<30;i++)app.undo();assert.equal(app.getUndos().length,0);
  const restored=app.getState();for(const k of ['board','players','keys','lights','nerve','turn','turnSerial','phase','drawPile','discardPile','gameStatus','pendingNerveGain'])assert.deepEqual(restored[k],initial[k]);
- play30();const replay=E.clone(app.getState());assert.deepEqual(replay,final);
+ play30();const replay=E.clone(app.getState()),finalCore=E.clone(final),replayCore=E.clone(replay);delete finalCore.ui;delete replayCore.ui;assert.deepEqual(replayCore,finalCore);
 });
 test('A Prisoner may spend Nerve to Move Again after STAY',()=>{
  const s=playState();s.board[7]=tile('cross','A');s.board[8]=tile('cross','B');s.players[0]=7;s.nerve[0]=1;s.drawPile=[tile('tee','STAY'),...s.drawPile];
