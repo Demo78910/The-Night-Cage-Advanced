@@ -187,7 +187,7 @@ function chooseFallAxis(s,axis){
 function landingSpaces(s){
  if(!s.pendingFall||s.pendingFall.prisoner!==current(s)||s.pendingFall.axis==null)return [];
  const f=s.pendingFall,empty=[],existing=[];
- for(let k=0;k<6;k++){const i=f.axis==='row'?f.line*6+k:k*6+f.line;if(!s.board[i]&&!occupied(s,i,-1)&&!isIlluminatedSpace(s,i))empty.push(i);else if(s.board[i])existing.push(i)}
+ for(let k=0;k<6;k++){const i=f.axis==='row'?f.line*6+k:k*6+f.line;if(!s.board[i]&&!occupied(s,i,-1)&&!isIlluminatedSpace(s,i))empty.push(i);else if(s.board[i]&&s.board[i].type!=='pit'&&(!occupied(s,i,-1)||s.board[i].type==='gate'))existing.push(i)}
  // Dized Falling: only when no empty spaces remain, land on an existing tile.
  return empty.length?empty:existing;
 }
