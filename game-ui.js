@@ -67,7 +67,7 @@ function apply(){
  if(loadDecisionPending){say('เลือกว่าจะเริ่มเกมใหม่หรือดาวน์โหลดข้อมูลสำรองก่อน');return}
  if(state.gameStatus){say('เกมจบแล้ว · เริ่มเกมใหม่เพื่อเล่นอีกครั้ง');return}
  if(state.pendingManualDraw){say('เลือกไทล์ที่จั่วจริงก่อน แล้วกดยืนยัน');return}
- const before=E.clone(state),undoLength=undos.length;let pushed=false;
+ const before=E.clone(state),undoSnapshot=undos.slice();let pushed=false;
  try{
   snap();pushed=true;let r=null;const who=current();
   if(state.phase==='setup'){r=E.startAt(state,selected,Math.random,askBlock,selectedRotation);selectedRotation=0}
@@ -75,8 +75,8 @@ function apply(){
   else if(state.pendingReplacement)r=E.replaceWithWax(state,selected,Math.random,askBlock);
   else if(state.pendingFall&&state.pendingFall.prisoner===who&&state.pendingFall.axis!==null)r=E.land(state,selected,Math.random,askBlock);
   else if(state.phase==='flicker')r=E.removeForFlicker(state,selected);
-  else if(state.phase==='play'){const charge=state.board[selected]?.type==='wax'&&state.lights[who];if(charge&&!confirm('CHARGE เข้า Wax Eater ใช้ Nerve 1 และรับการโจมตีทันที ยืนยันหรือไม่?')){state=before;undos.length=undoLength;render();return}r=E.move(state,selected,Math.random,askBlock,charge)}
-  if(r&&!r.ok){state=before;undos.length=undoLength;say('⚠ '+r.error)}else say(state.log[0]||'ดำเนินการแล้ว');
+  else if(state.phase==='play'){const charge=state.board[selected]?.type==='wax'&&state.lights[who];if(charge&&!confirm('CHARGE เข้า Wax Eater ใช้ Nerve 1 และรับการโจมตีทันที ยืนยันหรือไม่?')){state=before;undos.splice(0,undos.length,...undoSnapshot);render();return}r=E.move(state,selected,Math.random,askBlock,charge)}
+  if(r&&!r.ok){state=before;undos.splice(0,undos.length,...undoSnapshot);say('⚠ '+r.error)}else say(state.log[0]||'ดำเนินการแล้ว');
   save();render();
  }catch(e){state=before;if(pushed)undos.length=undoLength;say('⚠ '+e.message);render()}
 }
