@@ -64,6 +64,15 @@ test('Victory requires all four Keys and all four Prisoners on the same Gate',()
 test('Defeat occurs when all Gates are lost',()=>{const s=playState();s.board=Array(36).fill(null);s.drawPile=s.drawPile.filter(t=>t.type!=='gate');assert.equal(E.checkEnd(s),'defeat')});
 test('Defeat occurs when no shared Gate can be reached after the Draw Stack empties',()=>{const s=playState();s.board[0]=tile('gate','G');s.players=[0,9,18,27];s.keys=[true,true,true,true];s.drawPile=[];s.finalFlickers=true;assert.equal(E.checkEnd(s),'defeat')});
 
+test('Defeat is declared when a SCRAMBLE has no legal adjacent tile or empty space',()=>{
+ const s=playState();s.board[7]=tile('cross','FROM');s.board[1]=tile('cross','A');s.board[8]=tile('cross','B');s.board[13]=tile('cross','C');s.players=[7,1,8,13];s.drawPile=[];s.pendingScramble={prisoner:0,from:7,canFall:false};assert.equal(E.checkEnd(s),'defeat');assert.match(s.gameReason,/SCRAMBLE/);
+});
+test('Defeat is declared when remaining Keys cannot satisfy all Prisoners still missing a Key',()=>{
+ const s=playState();s.board[7]=tile('gate','G');s.board[8]=tile('key','K');s.board[9]=tile('key','K2');s.drawPile=s.drawPile.filter(t=>t.type!=='key');s.keys=[false,false,false,false];assert.equal(E.checkEnd(s),'defeat');assert.match(s.gameReason,/Key/);
+});
+test('Final Flickers declares defeat when a Prisoner has already disappeared into darkness',()=>{
+ const s=playState();s.board[7]=tile('gate','G');s.players=[7,7,null,7];s.keys=[true,true,true,true];s.drawPile=[];s.finalFlickers=true;assert.equal(E.checkEnd(s),'defeat');assert.match(s.gameReason,/Prisoner/);
+});
 test('Game Master UI boots, starts a session and completes all four Start Tile placements',()=>{
  const source=fs.readFileSync(require('node:path').join(__dirname,'..','game-ui.js'),'utf8');
  const elements=new Map();
@@ -91,6 +100,22 @@ test('Game Master UI records the tile actually drawn for a physical draw request
  const before=s.drawPile.length;assert.equal(E.stay(s,seeded(),()=>false).pendingPhysicalDraw,true);
  document.getElementById('manualDrawType').value='tee';app.manualDrawTypeChanged();app.chooseDraw();
  assert.equal(s.pendingPhysicalDraw,null);assert.equal(s.drawPile.length,before-1);assert.equal(s.discardPile.at(-1).type,'tee');
+});
+test('Game Master Undo restores 30 actions and deterministic replay produces identical state',()=>{
+ const source=fs.readFileSync(require('node:path').join(__dirname,'..','game-ui.js'),'utf8'),elements=new Map();
+ const makeElement=()=>({innerHTML:'',textContent:'',value:'',className:'',style:{},checked:false,disabled:false,appendChild(){},setAttribute(){}});
+ const document={getElementById(id){if(!elements.has(id))elements.set(id,makeElement());return elements.get(id)},createElement(){return makeElement()}};
+ const store=new Map(),localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))},fakeMath=Object.create(Math);fakeMath.random=()=>0.31;
+ const app=new Function('window','document','localStorage','confirm','alert','Math',source+';return {pick,apply,undo,getState:()=>state,getUndos:()=>undos};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
+ app.startOriginalGame?.();
+ const s=app.getState();s.board=Array.from({length:36},(_,i)=>tile('cross','B'+i));for(let i=0;i<4;i++)s.board[i]=tile('gate','G'+i);
+ s.players=[7,10,19,28];s.keys=[false,false,false,false];s.lights=[false,false,false,false];s.nerve=[1,1,1,1];s.phase='play';s.turn=0;s.turnSerial=0;s.turnAction=null;s.moveAgainArmed=false;s.pendingManualDraw=null;s.pendingPhysicalDraw=null;s.pendingFalls=[];s.pendingFall=null;s.pendingScramble=null;s.pendingReplacement=null;s.pendingCollapse=null;s.physicalDrawMode=false;
+ const initial=E.clone(s);
+ const play30=()=>{for(let n=0;n<30;n++){const who=s.turn,opts=E.connectedMoves(s,who);assert.ok(opts.length,'legal connected move at action '+n);app.pick(opts[0]);app.apply();const end=E.endTurn(s,()=>0.31,()=>false);assert.equal(end.ok,true)}}; 
+ play30();const final=E.clone(app.getState());assert.equal(app.getUndos().length,30);
+ for(let i=0;i<30;i++)app.undo();assert.equal(app.getUndos().length,0);
+ const restored=app.getState();for(const k of ['board','players','keys','lights','nerve','turn','turnSerial','phase','drawPile','discardPile','gameStatus'])assert.deepEqual(restored[k],initial[k]);
+ play30();const replay=E.clone(app.getState());assert.deepEqual(replay,final);
 });
 test('A Prisoner may spend Nerve to Move Again after STAY',()=>{
  const s=playState();s.board[7]=tile('cross','A');s.board[8]=tile('cross','B');s.players[0]=7;s.nerve[0]=1;s.drawPile=[tile('tee','STAY'),...s.drawPile];
