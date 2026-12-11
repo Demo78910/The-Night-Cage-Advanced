@@ -79,7 +79,7 @@ function apply(){
   else if(state.phase==='play'){const charge=state.board[selected]?.type==='wax'&&state.lights[who];if(charge&&!confirm('CHARGE เข้า Wax Eater ใช้ Nerve 1 และรับการโจมตีทันที ยืนยันหรือไม่?')){state=before;undos.splice(0,undos.length,...undoSnapshot);render();return}r=E.move(state,selected,Math.random,askBlock,charge)}
   if(r&&!r.ok){state=before;undos.splice(0,undos.length,...undoSnapshot);say('⚠ '+r.error)}else say(state.log[0]||'ดำเนินการแล้ว');
   save();render();
- }catch(e){state=before;if(pushed)undos.length=undoLength;say('⚠ '+e.message);render()}
+ }catch(e){state=before;if(pushed)undos.splice(0,undos.length,...undoSnapshot);say('⚠ '+e.message);render()}
 }
 function stayTurn(){
  if(loadDecisionPending||state.pendingManualDraw){say('จัดการข้อมูลสำรองหรือเลือกไทล์ที่จั่วจริงก่อน');return}
