@@ -28,6 +28,7 @@ function fresh(rng,controllers){
  return {version:3,mode:'standard',board:Array(N).fill(null),players:[null,null,null,null],keys:[false,false,false,false],lights:[true,true,true,true],nerve:[1,1,1,1],drawPile:d.drawPile,discardPile:[],nextTileId:d.nextTileId,turn:0,turnSerial:0,phase:'setup',setupIndex:0,pendingManualDraw:null,manualDrawMode:true,setupPlaced:0,setupOpen:[],pendingFall:null,pendingFalls:[],turnAction:null,extraMoves:0,moveAgainArmed:false,finalFlickers:false,finalFlickersPending:false,flickerDoneThisTurn:false,pendingScramble:null,pendingReplacement:null,pendingCollapse:null,pendingNerveGain:[0,0,0,0],pendingKeyPass:null,gameStatus:null,gameReason:'',history:[],log:['เริ่มเกม Original Standard · 4 Prisoners · กระดาน 6×6'],controllers:controllerCount,owners:controllerCount===1?[0,0,0,0]:controllerCount===2?[0,0,1,1]:controllerCount===3?[0,1,2,0]:[0,1,2,3],playerNames:Array.from({length:controllerCount},(_,i)=>'Player '+(i+1)),lastAction:null};
 }
 function note(s,msg){s.log.unshift(msg);if(s.log.length>100)s.log.length=100}
+function blocked(s){return s.pendingManualDraw?{ok:false,error:'เลือกไทล์ที่จั่วจริงก่อน'}:null}
 function draw(s){if(!s.drawPile.length){s.finalFlickers=true;return null}let at=0;if(s.manualDrawType){const wanted=s.manualDrawType;s.manualDrawType=null;const found=s.drawPile.findIndex(t=>t.type===wanted);if(found>=0)at=found;else note(s,'ไทล์ที่เลือกหมดกองแล้ว · ระบบจั่วจากบนกองแทน')}const t=s.drawPile.splice(at,1)[0];if(!s.drawPile.length)s.finalFlickers=true;return t}
 function setManualDrawType(s,type){const allowed=['key','wax','gate','straight','tee','cross'];if(type&& !allowed.includes(type))return {ok:false,error:'ชนิดไทล์ไม่ถูกต้อง'};if(type&&!s.drawPile.some(t=>t.type===type))return {ok:false,error:'ไทล์ชนิดนี้หมดกองแล้ว'};s.manualDrawType=type||null;note(s,type?'กำหนดการจั่วครั้งถัดไป: '+type:'กลับไปจั่วอัตโนมัติ');return {ok:true}}
 function current(s){return s.turn%4}
@@ -96,6 +97,7 @@ function resolveManualDraw(s,type,rng,askBlock){
 }
 function isIlluminatedSpace(s,index){for(let p=0;p<4;p++){const at=s.players[p];if(at==null||!s.lights[p]||!s.board[at])continue;if(exits(s.board[at]).some(d=>step(at,d)===index))return true}return false}
 function startAt(s,index,rng,askBlock,rotation){
+ const guard=blocked(s);if(guard)return guard;
  s.sessionStarted=true;
  if(s.phase!=='setup')return {ok:false,error:'ไม่อยู่ในขั้นตอนตั้งต้น'};
  const who=s.setupIndex;
@@ -136,7 +138,7 @@ function triggeredByMove(s,from,dest){const out=[];for(let i=0;i<N;i++){if(s.boa
 function triggerForMove(s,who,dest,rng,askBlock,from){return attack(s,triggeredByMove(s,from,dest),rng,askBlock)}
 function checkEnd(s){
  if(s.gameStatus)return s.gameStatus;
- const readyFall=(s.pendingFalls||[]).find(f=>f.prisoner===current(s)&&(f.readyTurnSerial||0)<=(s.turnSerial||0));if(readyFall&&(!s.drawPile.length||!landingSpaces(s).length)){s.gameStatus='defeat';s.gameReason=!s.drawPile.length?'Prisoner ตก Pit แต่ไม่มี Tile ให้ LAND':'ไม่มีช่องว่างที่ยังไม่มีแสงให้ LAND ในแนว Pit Jump';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
+ const readyFall=(s.pendingFalls||[]).find(f=>f.prisoner===current(s)&&(f.readyTurnSerial||0)<=(s.turnSerial||0));if(readyFall&&!s.drawPile.length){s.gameStatus='defeat';s.gameReason='Prisoner ตก Pit แต่ไม่มี Tile ให้ LAND';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
  if((s.pendingFalls||[]).length&&!s.drawPile.length){s.gameStatus='defeat';s.gameReason='Prisoner ตก Pit แต่ไม่มี Tile เหลือให้ LAND';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
  if(s.pendingScramble&&!s.pendingScramble.canFall&&!scrambleOptions(s).length){s.gameStatus='defeat';s.gameReason='ไม่มีช่องติดกันหรือ Tile เหลือสำหรับ SCRAMBLE';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
  if(s.phase==='play'&&!s.turnAction&&!s.pendingScramble&&!s.pendingReplacement&&!s.pendingCollapse){const who=current(s);if(s.players[who]!=null&&!s.lights[who]&&s.nerve[who]===0&&!connectedMoves(s,who).length&&!legalEmptyMoves(s,who).length){s.gameStatus='defeat';s.gameReason=LABELS[who]+' อยู่ใน LIGHTS OUT และไม่มีทางเดินหรือ Nerve ให้ MOVE / STAY';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}}
@@ -150,7 +152,7 @@ function checkEnd(s){
  if(remainingKeys<needed){s.gameStatus='defeat';s.gameReason='Key ที่เหลือไม่พอสำหรับ Prisoner ที่ยังไม่มี Key';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
  
  if(s.finalFlickers&&s.drawPile.length===0){
-  const currentFall=(s.pendingFalls||[]).find(f=>f.prisoner===current(s));if(currentFall&&(currentFall.readyTurnSerial||0)<=(s.turnSerial||0)&&landingSpaces(s).length===0){s.gameStatus='defeat';s.gameReason='ไม่มีช่องว่างที่ยังไม่มีแสงให้ LAND ในแนว Pit Jump';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
+  const currentFall=(s.pendingFalls||[]).find(f=>f.prisoner===current(s));if(currentFall&&(currentFall.readyTurnSerial||0)<=(s.turnSerial||0)&&!s.drawPile.length){s.gameStatus='defeat';s.gameReason='Prisoner ตก Pit แต่ไม่มี Tile สำหรับ LAND';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
   const gatesOnBoard=s.board.map((t,i)=>t?.type==='gate'?i:null).filter(i=>i!==null);
   if((s.pendingFalls||[]).length&&s.drawPile.length===0){s.gameStatus='defeat';s.gameReason='Prisoner ตกอยู่ในความมืดและไม่มี Tile สำหรับ LAND';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
   if(s.players.some(p=>p==null)){s.gameStatus='defeat';s.gameReason='Prisoner หายไปในความมืด';note(s,'DEFEAT · '+s.gameReason);return 'defeat'}
@@ -162,9 +164,11 @@ function checkEnd(s){
  return null;
 }
 function fall(s,who,pitIndex,triggered,rng,askBlock){
+ s.moveAgainArmed=false;
  s.players[who]=null;if(!Array.isArray(s.pendingFalls))s.pendingFalls=s.pendingFall?[s.pendingFall]:[];const f={prisoner:who,pitIndex:pitIndex,axis:null,line:null,readyTurnSerial:(s.turnSerial||0)+1};const old=s.pendingFalls.findIndex(x=>x.prisoner===who);if(old>=0)s.pendingFalls[old]=f;else s.pendingFalls.push(f);s.pendingFall=s.pendingFalls.find(x=>x.prisoner===current(s))||s.pendingFall||f;s.phase='play';note(s,LABELS[who]+' ตก Pit ที่ '+label(pitIndex)+' · เลือกแนวแถวหรือคอลัมน์ แล้วจะ LAND ในเทิร์นถัดไป');if(triggered?.length)attack(s,triggered,rng||Math.random,askBlock||null);
 }
 function chooseFallAxis(s,axis){
+ const guard=blocked(s);if(guard)return guard;
  if(!Array.isArray(s.pendingFalls))s.pendingFalls=s.pendingFall?[s.pendingFall]:[];const f=s.pendingFalls.find(x=>x.prisoner===current(s));if(!f||!['row','col'].includes(axis))return {ok:false,error:'ไม่มี Prisoner ที่กำลังตกในเทิร์นนี้'};s.pendingFall=f;
  f.axis=axis;f.line=axis==='row'?Math.floor(f.pitIndex/6):f.pitIndex%6;
  note(s,'เลือก Pit Jump '+(axis==='row'?'แถว ':'คอลัมน์ ')+(s.pendingFall.line+1));
@@ -173,13 +177,15 @@ function chooseFallAxis(s,axis){
 function landingSpaces(s){
  if(!s.pendingFall||s.pendingFall.prisoner!==current(s)||s.pendingFall.axis==null)return [];
  const f=s.pendingFall,empty=[],existing=[];
- for(let k=0;k<6;k++){const i=f.axis==='row'?f.line*6+k:k*6+f.line;if(!s.board[i]&&!occupied(s,i,-1)&&!isIlluminatedSpace(s,i))empty.push(i)}
- return empty;
+ for(let k=0;k<6;k++){const i=f.axis==='row'?f.line*6+k:k*6+f.line;if(!s.board[i]&&!occupied(s,i,-1)&&!isIlluminatedSpace(s,i))empty.push(i);else if(s.board[i])existing.push(i)}
+ // Dized Falling: only when no empty spaces remain, land on an existing tile.
+ return empty.length?empty:existing;
 }
 function land(s,index,rng,askBlock){
+ const guard=blocked(s);if(guard)return guard;
  if(!Array.isArray(s.pendingFalls))s.pendingFalls=s.pendingFall?[s.pendingFall]:[];const f=s.pendingFalls.find(x=>x.prisoner===current(s));if(!f||(s.turnSerial||0)<(f.readyTurnSerial||0))return {ok:false,error:'ยังไม่ถึงเทิร์น LAND ของ Prisoner นี้'};s.pendingFall=f;
- if(!landingSpaces(s).includes(index))return {ok:false,error:'ต้องเลือกช่องว่างในแถว/คอลัมน์ที่เลือก'};
- const who=f.prisoner;if(!s.drawPile.length){s.gameStatus='defeat';s.gameReason='Prisoner ตก Pit แต่ไม่มีแผ่นเหลือให้ LAND';note(s,'DEFEAT · '+s.gameReason);return {ok:false,error:'Draw Stack หมด · DEFEAT'}}if(!landingSpaces(s).includes(index)){if(!landingSpaces(s).length){s.gameStatus='defeat';s.gameReason='ไม่มีช่องว่างที่ยังไม่มีแสงให้ LAND ในแนว Pit Jump';note(s,'DEFEAT · '+s.gameReason)}return {ok:false,error:'ต้องเลือกช่องว่างที่ยังไม่มีแสงในแถวหรือคอลัมน์ที่เลือก'}}
+ if(!landingSpaces(s).includes(index))return {ok:false,error:'ต้องเลือกช่อง LAND ในแถว/คอลัมน์ที่เลือก'};
+ const who=f.prisoner;if(!s.drawPile.length){s.gameStatus='defeat';s.gameReason='Prisoner ตก Pit แต่ไม่มีแผ่นเหลือให้ LAND';note(s,'DEFEAT · '+s.gameReason);return {ok:false,error:'Draw Stack หมด · DEFEAT'}}
  let t=s.board[index];if(!t){t=draw(s);const rot=autoOrient(t.type,0,rng||Math.random);t.rot=rot===null?0:rot;s.board[index]=t}else{note(s,'ไม่มีช่องว่าง · LAND บน Tile เดิมที่ '+label(index))}s.players[who]=index;s.pendingFalls=s.pendingFalls.filter(x=>x.prisoner!==who);s.pendingFall=s.pendingFalls.find(x=>x.prisoner===current(s))||null;s.phase='play';
  note(s,LABELS[who]+' LAND ที่ '+label(index)+' ด้วย '+t.type);
  if(t.type==='key'&&!s.keys[who]){s.keys[who]=true;t.keyCollected=true;note(s,LABELS[who]+' เก็บ Key')}
@@ -188,8 +194,8 @@ function land(s,index,rng,askBlock){
  fillOpen(s,who,rng,askBlock);discardDarkness(s,'หลัง LAND');settleRelight(s,askBlock);checkEnd(s);return {ok:true};
 }
 function scrambleOptions(s){if(!s.pendingScramble)return [];const at=s.pendingScramble.from;return exits(s.board[at]).map(d=>step(at,d)).filter(i=>(!occupied(s,i,s.pendingScramble.prisoner)||s.board[i]?.type==='gate')&&(!s.board[i]?s.drawPile.length>0:connected(s.board,at,i)))}
-function fallFromScramble(s,rng,askBlock){if(s.gameStatus)return {ok:false,error:'เกมจบแล้ว'};if(!s.pendingScramble||!s.pendingScramble.canFall)return {ok:false,error:'กติกานี้ต้อง SCRAMBLE ไม่สามารถเลือก FALL ได้'};const who=s.pendingScramble.prisoner,at=s.pendingScramble.from;s.pendingScramble=null;s.phase='play';s.turnAction=s.turnAction||'move';fall(s,who,at,[],rng||Math.random,askBlock||null);discardDarkness(s,'FALL หลัง CHARGE');settleRelight(s,askBlock);checkEnd(s);return {ok:true,falling:true}}
-function scramble(s,index,rng,askBlock){if(s.gameStatus)return {ok:false,error:'เกมจบแล้ว'};if(!s.pendingScramble||!scrambleOptions(s).includes(index))return {ok:false,error:'เลือกช่องติดกันสำหรับ SCRAMBLE'};const who=s.pendingScramble.prisoner,from=s.pendingScramble.from;let t=s.board[index];if(!t){t=draw(s);if(!t){s.gameStatus='defeat';s.gameReason='ไม่มี Tile ให้ SCRAMBLE';return {ok:false,error:'ไม่มีแผ่นให้ SCRAMBLE · DEFEAT'}}const d=exits(s.board[from]).find(x=>step(from,x)===index);t.rot=autoOrient(t.type,d,rng||Math.random)||0;s.board[index]=t}s.players[who]=index;s.pendingScramble=null;s.phase='play';note(s,LABELS[who]+' SCRAMBLE ไป '+label(index));if(t.type==='wax'){const events=triggerForMove(s,who,index,rng,askBlock,from);s.board[index]=makeTile('pit',t.id,false);s.pendingScramble={prisoner:who,from:index,canFall:false};s.phase='scramble';note(s,'พบ Wax Eater อีกตัว · โจมตีแล้วกลายเป็น Pit · SCRAMBLE ซ้ำ');discardDarkness(s,'หลัง Wax Eater ใน SCRAMBLE');checkEnd(s);return {ok:true,events,pending:true}}if(t.type==='pit'){const triggered=triggeredByMove(s,from,index);s.turnAction='fall';fall(s,who,index,triggered,rng,askBlock);discardDarkness(s,'SCRAMBLE ลง Pit');settleRelight(s,askBlock);checkEnd(s);return {ok:true,falling:true,events:triggered}}if(t.type==='key'&&!s.keys[who]){s.keys[who]=true;t.keyCollected=true;note(s,LABELS[who]+' เก็บ Key')}const events=triggerForMove(s,who,index,rng,askBlock,from);if(s.lights[who])fillOpen(s,who,rng,askBlock);discardDarkness(s,'หลัง SCRAMBLE');settleRelight(s,askBlock);checkEnd(s);return {ok:true}}
+function fallFromScramble(s,rng,askBlock){const guard=blocked(s);if(guard)return guard;if(s.gameStatus)return {ok:false,error:'เกมจบแล้ว'};if(!s.pendingScramble||!s.pendingScramble.canFall)return {ok:false,error:'กติกานี้ต้อง SCRAMBLE ไม่สามารถเลือก FALL ได้'};const who=s.pendingScramble.prisoner,at=s.pendingScramble.from;s.pendingScramble=null;s.phase='play';s.turnAction=s.turnAction||'move';fall(s,who,at,[],rng||Math.random,askBlock||null);discardDarkness(s,'FALL หลัง CHARGE');settleRelight(s,askBlock);checkEnd(s);return {ok:true,falling:true}}
+function scramble(s,index,rng,askBlock){const guard=blocked(s);if(guard)return guard;if(s.gameStatus)return {ok:false,error:'เกมจบแล้ว'};if(!s.pendingScramble||!scrambleOptions(s).includes(index))return {ok:false,error:'เลือกช่องติดกันสำหรับ SCRAMBLE'};const who=s.pendingScramble.prisoner,from=s.pendingScramble.from;let t=s.board[index];if(!t){t=draw(s);if(!t){s.gameStatus='defeat';s.gameReason='ไม่มี Tile ให้ SCRAMBLE';return {ok:false,error:'ไม่มีแผ่นให้ SCRAMBLE · DEFEAT'}}const d=exits(s.board[from]).find(x=>step(from,x)===index);t.rot=autoOrient(t.type,d,rng||Math.random)||0;s.board[index]=t}s.players[who]=index;s.pendingScramble=null;s.phase='play';note(s,LABELS[who]+' SCRAMBLE ไป '+label(index));if(t.type==='wax'){const events=triggerForMove(s,who,index,rng,askBlock,from);s.board[index]=makeTile('pit',t.id,false);s.pendingScramble={prisoner:who,from:index,canFall:false};s.phase='scramble';note(s,'พบ Wax Eater อีกตัว · โจมตีแล้วกลายเป็น Pit · SCRAMBLE ซ้ำ');discardDarkness(s,'หลัง Wax Eater ใน SCRAMBLE');checkEnd(s);return {ok:true,events,pending:true}}if(t.type==='pit'){const triggered=triggeredByMove(s,from,index);s.turnAction='fall';fall(s,who,index,triggered,rng,askBlock);discardDarkness(s,'SCRAMBLE ลง Pit');settleRelight(s,askBlock);checkEnd(s);return {ok:true,falling:true,events:triggered}}if(t.type==='key'&&!s.keys[who]){s.keys[who]=true;t.keyCollected=true;note(s,LABELS[who]+' เก็บ Key')}const events=triggerForMove(s,who,index,rng,askBlock,from);if(s.lights[who])fillOpen(s,who,rng,askBlock);discardDarkness(s,'หลัง SCRAMBLE');settleRelight(s,askBlock);checkEnd(s);return {ok:true}}
 function connectedMoves(s,who){
  const at=s.players[who];if(at==null||!s.board[at])return [];
  return exits(s.board[at]).map(d=>{const n=step(at,d),t=s.board[n];if(!t||!connected(s.board,at,n))return null;if(occupied(s,n,who)&&t.type!=='gate')return null;return n}).filter(x=>x!==null);
@@ -199,6 +205,7 @@ function legalEmptyMoves(s,who){
  return exits(s.board[at]).map(d=>{const n=step(at,d);return !s.board[n]?n:null}).filter(x=>x!==null);
 }
 function move(s,dest,rng,askBlock,charge){
+ const guard=blocked(s);if(guard)return guard;
  if(s.gameStatus||s.phase!=='play')return {ok:false,error:'เกมยังไม่อยู่ในขั้นตอน MOVE'};
  if(s.turnAction&&!s.moveAgainArmed)return {ok:false,error:'เทิร์นนี้ใช้ MOVE / STAY ไปแล้ว · ใช้ Nerve เพื่อ MOVE อีกครั้ง'};
  const who=current(s),from=s.players[who],wasLight=s.lights[who],random=rng||Math.random;
@@ -221,7 +228,9 @@ function move(s,dest,rng,askBlock,charge){
 }
 function collapseAfterStay(s,rng,askBlock){const p=s.pendingCollapse;if(!p)return {ok:false};const at=p.index,who=p.prisoner,here=s.board[at],triggered=triggeredByPosition(s,at);if(here?.crumbling)s.board[at]=makeTile('pit',here.id,false);s.pendingCollapse=null;fall(s,who,at,triggered,rng,askBlock);return {ok:true}}
 function stay(s,rng,askBlock){
- const who=current(s);if(s.phase!=='play'||s.gameStatus)return {ok:false,error:'ไม่สามารถ STAY ตอนนี้'};
+ const guard=blocked(s);if(guard)return guard;
+ const who=current(s);
+ if(s.moveAgainArmed)return {ok:false,error:'Move Again ใช้ได้เฉพาะ MOVE'};if(s.phase!=='play'||s.gameStatus)return {ok:false,error:'ไม่สามารถ STAY ตอนนี้'};
  if(s.turnAction&&!s.moveAgainArmed)return {ok:false,error:'เทิร์นนี้ดำเนินการไปแล้ว · ใช้ Nerve เพื่อเลือก MOVE / STAY อีกครั้ง'};
  if(!s.lights[who]&&!s._nerveStay)return {ok:false,error:'LIGHTS OUT ต้อง MOVE ทุกเทิร์น หรือใช้ Nerve เพื่อ STAY'};
  const at=s.players[who],here=s.board[at];if(at==null||!here)return {ok:false,error:'Prisoner ยังไม่อยู่บนกระดาน'};
@@ -236,21 +245,24 @@ function stay(s,rng,askBlock){
  if(here.crumbling){if(s.pendingReplacement){s.pendingCollapse={prisoner:who,index:at};note(s,'หลังแทนที่ Wax Eater จะ COLLAPSE และ FALL จาก Crumbling Tile')}else{note(s,'STAY บน Crumbling Tile · กลายเป็น Pit');s.pendingCollapse={prisoner:who,index:at};collapseAfterStay(s,rng,askBlock)}}
  settleRelight(s,askBlock,who,false,rng||Math.random);checkEnd(s);return {ok:true};
 }
-function replaceWithWax(s,index,rng,askBlock){if(s.gameStatus)return {ok:false,error:'เกมจบแล้ว'};if(!s.pendingReplacement||!s.pendingReplacement.candidates.includes(index))return {ok:false,error:'เลือกแผ่นที่เชื่อมกับ Prisoner เพื่อแทนที่ด้วย Wax Eater'};const p=s.pendingReplacement,t=s.board[index];if(t)s.discardPile.push({...t,reason:'replaced-by-wax',discardedFrom:label(index)});s.board[index]=makeTile('wax',p.tile.id,false);s.pendingReplacement=null;s.phase='play';note(s,'Wax Eater แทนที่ '+label(index));if(s.pendingCollapse)collapseAfterStay(s,rng,askBlock);settleRelight(s,askBlock,p.prisoner,false,rng||Math.random);checkEnd(s);return {ok:true}}
+function replaceWithWax(s,index,rng,askBlock){const guard=blocked(s);if(guard)return guard;if(s.gameStatus)return {ok:false,error:'เกมจบแล้ว'};if(!s.pendingReplacement||!s.pendingReplacement.candidates.includes(index))return {ok:false,error:'เลือกแผ่นที่เชื่อมกับ Prisoner เพื่อแทนที่ด้วย Wax Eater'};const p=s.pendingReplacement,t=s.board[index];if(t)s.discardPile.push({...t,reason:'replaced-by-wax',discardedFrom:label(index)});s.board[index]=makeTile('wax',p.tile.id,false);s.pendingReplacement=null;s.phase='play';note(s,'Wax Eater แทนที่ '+label(index));if(s.pendingCollapse)collapseAfterStay(s,rng,askBlock);settleRelight(s,askBlock,p.prisoner,false,rng||Math.random);checkEnd(s);return {ok:true}}
 function passKey(s,from,to){
+ const guard=blocked(s);if(guard)return guard;
  if(s.phase!=='play'||s.pendingScramble||s.pendingReplacement||s.pendingCollapse||s.gameStatus)return {ok:false,error:'ยังไม่สามารถส่ง Key ได้ในสถานะนี้'};
  if(!s.keys[from]||s.keys[to])return {ok:false,error:'การส่ง Key ต้องมีผู้ส่งที่ถือ Key และผู้รับที่ยังไม่มี Key'};
  if(!(s.players[from]===s.players[to]&&s.board[s.players[from]]?.type==='gate')&&!connected(s.board,s.players[from],s.players[to]))return {ok:false,error:'Prisoners ต้องอยู่ติดกันและเชื่อมด้วย Pathway'};
  s.keys[from]=false;s.keys[to]=true;note(s,LABELS[from]+' ส่ง Key ให้ '+LABELS[to]);checkEnd(s);return {ok:true};
 }
 function spendNerve(s,kind,opts){
+ const guard=blocked(s);if(guard)return guard;
  const who=current(s);if(s.nerve[who]<1)return {ok:false,error:'Nerve ไม่พอ'};
  if(kind==='move-again'){if(s.phase!=='play'||!['move','stay'].includes(s.turnAction)||s.moveAgainArmed||s.players[who]==null||s.pendingReplacement||s.pendingScramble||s.pendingCollapse)return {ok:false,error:'ต้อง MOVE หรือ STAY ก่อน และต้องไม่อยู่ระหว่าง FALL / การแทนที่ Wax Eater'};s.nerve[who]--;s.extraMoves++;s.moveAgainArmed=true;note(s,LABELS[who]+' ใช้ Nerve เพื่อ MOVE อีกครั้ง');return {ok:true}}
- if(kind==='stay-lights-out'){if(s.phase!=='play'||s.pendingScramble||s.pendingReplacement||s.pendingCollapse)return {ok:false,error:'ยังไม่สามารถ STAY ได้ในสถานะนี้'};if(s.lights[who])return {ok:false,error:'เทียนยังติดอยู่'};if(s.turnAction&&!s.moveAgainArmed)return {ok:false,error:'ใช้ MOVE ไปแล้ว ไม่สามารถ STAY ซ้ำในเทิร์นเดียวกัน'};s.nerve[who]--;s._nerveStay=true;note(s,LABELS[who]+' ใช้ Nerve เพื่อ STAY ขณะ LIGHTS OUT');return {ok:true}}
+ if(kind==='stay-lights-out'){if(s.moveAgainArmed)return {ok:false,error:'Move Again ใช้ได้เฉพาะ MOVE'};if(s.phase!=='play'||s.pendingScramble||s.pendingReplacement||s.pendingCollapse)return {ok:false,error:'ยังไม่สามารถ STAY ได้ในสถานะนี้'};if(s.lights[who])return {ok:false,error:'เทียนยังติดอยู่'};if(s.turnAction&&!s.moveAgainArmed)return {ok:false,error:'ใช้ MOVE ไปแล้ว ไม่สามารถ STAY ซ้ำในเทิร์นเดียวกัน'};s.nerve[who]--;s._nerveStay=true;note(s,LABELS[who]+' ใช้ Nerve เพื่อ STAY ขณะ LIGHTS OUT');return {ok:true}}
  if(kind==='sustain'){if(s.phase!=='flicker'||!s.finalFlickers||!s.turnAction||s.pendingScramble||s.pendingReplacement||s.pendingCollapse)return {ok:false,error:'Sustain ใช้ได้หลังดำเนินการในเทิร์นที่เข้าสู่ Final Flickers'};s.nerve[who]--;s.finalFlickersPending=false;note(s,LABELS[who]+' ใช้ Nerve SUSTAIN · ข้ามการทิ้ง Tile เพิ่ม');return {ok:true}}
  return {ok:false,error:'คำสั่ง Nerve ไม่ถูกต้อง'};
 }
 function endTurn(s,rng,askBlock){
+ const guard=blocked(s);if(guard)return guard;
  if(s.gameStatus)return {ok:false,error:'เกมจบแล้ว'};
  if(s.phase==='setup')return {ok:false,error:'ยังตั้งต้นไม่ครบ 4 Prisoners'};
  if(s.pendingScramble)return {ok:false,error:'ต้อง SCRAMBLE หลังถูก Wax Eater โจมตี'};
@@ -258,7 +270,7 @@ function endTurn(s,rng,askBlock){
  if(s.pendingReplacement)return {ok:false,error:'ต้องเลือกแผ่นเพื่อแทนที่ด้วย Wax Eater ก่อน'};if(s.pendingCollapse)return {ok:false,error:'ต้องแก้ขั้นตอน COLLAPSE / FALL ก่อนจบเทิร์น'};
  if(s.finalFlickersPending)return {ok:false,error:'ต้องเลือก Tile ที่จะทิ้งใน Final Flickers ก่อน'};
  if(!s.turnAction)return {ok:false,error:'ต้องเลือก MOVE หรือ STAY ก่อนจบเทิร์น'};
- if(s.moveAgainArmed)return {ok:false,error:'ใช้ MOVE เพิ่มจาก Nerve ให้เสร็จก่อนจบเทิร์น'};
+ if(s.moveAgainArmed&&!fallingNow)return {ok:false,error:'ใช้ MOVE เพิ่มจาก Nerve ให้เสร็จก่อนจบเทิร์น'};
  const who=current(s);
  settleRelight(s,askBlock,null,false,rng||Math.random);
  if(s.finalFlickers&&s.drawPile.length===0&&!s._sustained&&!s.flickerDoneThisTurn){
@@ -268,8 +280,10 @@ function endTurn(s,rng,askBlock){
  checkEnd(s);return {ok:true};
 }
 function removeForFlicker(s,index){
+ const guard=blocked(s);if(guard)return guard;
  if(s.gameStatus)return {ok:false,error:'เกมจบแล้ว'};
  if(s.phase!=='flicker'||!s.finalFlickersPending||!s.board[index])return {ok:false,error:'เลือก Tile ที่จะทิ้งไม่ได้'};
+ const hasUnoccupied=s.board.some((t,i)=>t&&!s.players.includes(i));if(s.players.includes(index)&&hasUnoccupied)return {ok:false,error:'ต้องทิ้ง Tile ที่ไม่มี Prisoner ก่อน'};
  const t=removeTile(s,index,'final-flickers');const affected=s.players.map((p,i)=>p===index?i:null).filter(i=>i!==null);for(const who of affected)fall(s,who,index);
  s.finalFlickersPending=false;s.flickerDoneThisTurn=true;s.phase=s.pendingFall?'play':'play';note(s,'FINAL FLICKERS ทิ้ง '+label(index));checkEnd(s);return {ok:true};
 }
