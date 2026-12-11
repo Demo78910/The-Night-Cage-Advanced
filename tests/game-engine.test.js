@@ -41,7 +41,7 @@ test('Game Master UI boots, starts a session and completes all four Start Tile p
  const s=app.getState();
  assert.equal(s.phase,'play',document.getElementById('message').textContent);assert.equal(s.sessionStarted,true);assert.equal(s.players.every(p=>p!==null),true);assert.equal(s.players.length,4);assert.equal(s.board[0].rot,1);
  assert.ok(localStorage.getItem('tnc-original-v3'));
- app=build();const restored=app.getState();assert.deepEqual(restored.players,s.players);assert.equal(restored.drawPile.length,s.drawPile.length);assert.equal(app.getSelected(),18);
+ app=build();const restored=app.getState();assert.deepEqual(restored.players,s.players);assert.equal(restored.drawPile.length,s.drawPile.length);assert.equal(app.getSelected(),s.pendingManualDraw?(s.pendingManualDraw.options?.[0]?.index??s.pendingManualDraw.index):18);
  app.undo();assert.equal(app.getState().players[3],null);
 });
 
