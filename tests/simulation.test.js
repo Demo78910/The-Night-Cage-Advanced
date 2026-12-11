@@ -136,29 +136,29 @@ function pathTo(s,who,target){
 function scriptedVictory(controllers,seed){
  const rng=seeded(seed),s=E.fresh(rng,controllers),log=[];
  const start=(index,rot,draws)=>{const r=E.startAt(s,index,rng,()=>false,rot);if(!r.ok)throw Error('START P'+s.setupIndex+': '+r.error);for(const [type,target,rotation] of draws)placeAt(s,type,target,rng,rotation);if(s.pendingManualDraw)throw Error('unresolved setup draw')};
- const move=(dest,draws=[])=>{const who=s.turn,r=E.move(s,dest,rng,()=>false,false);if(!r.ok)throw Error('MOVE P'+who+' to '+dest+': '+r.error);log.push('P'+who+' MOVE '+dest);for(const [type,target,rotation] of draws)placeAt(s,type,target,rng,rotation);if(s.pendingManualDraw)throw Error('unresolved draw after P'+who+' MOVE');};
+ const move=(dest,draws=[])=>{const who=s.turn,r=E.move(s,dest,rng,()=>false,false);if(!r.ok)throw Error('MOVE P'+who+' to '+dest+': '+r.error);log.push('P'+who+' MOVE '+dest);for(const [type,target,rotation] of draws)placeAt(s,type,target,rng,rotation);if(s.pendingManualDraw)throw Error('unresolved draw after P'+who+' MOVE')};
  const finish=()=>{const r=E.endTurn(s,rng,()=>false);if(!r.ok)throw Error('END TURN: '+r.error)};
  const collectAndReturn=(key,source)=>{const who=s.turn;move(key);if(!s.keys[who])throw Error('P'+who+' did not collect Key '+key);const spend=E.spendNerve(s,'move-again');if(!spend.ok)throw Error('P'+who+' cannot spend Nerve to return: '+spend.error);log.push('P'+who+' SPEND MOVE AGAIN');move(source);if(s.board[key]?.type!=='pit')throw Error('Key '+key+' did not crumble on exit');finish()};
  try{
-  // Four real setup placements form a Gate hub surrounded by four connected paths.
+  // Four diagonal Start tiles create a shared Gate hub with four connected Key branches.
   start(7,1,[['cross',8],['cross',13]]);
   start(9,2,[['cross',15]]);
   start(19,0,[['cross',20]]);
   start(21,3,[]);
-  // Each prisoner expands one Cross. The first also creates the shared Gate.
+  // Build the central Gate and one Key branch from each Cross.
   move(8,[['key',2,2],['gate',14,0]]);finish();
   move(15,[['key',16,3]]);finish();
   move(13,[['key',12,1]]);finish();
   move(20,[['key',26,0]]);finish();
-  // Collect each Key and use the real Nerve Move Again action to return safely.
+  // Each prisoner collects its own Key and returns using the real Nerve action.
   collectAndReturn(2,8);
   collectAndReturn(16,15);
   collectAndReturn(12,13);
   collectAndReturn(26,20);
-  // All four prisoners converge on the same Gate through connected passages.
+  // All four prisoners then enter the shared Gate through real connected MOVE actions.
   for(let who=0;who<4;who++){if(s.turn!==who)throw Error('unexpected turn order');move(14);if(who<3)finish()}
   if(s.gameStatus!=='victory')throw Error('script did not win; status='+s.gameStatus+' keys='+JSON.stringify(s.keys)+' players='+JSON.stringify(s.players));
- }catch(e){e.message+='; last steps='+JSON.stringify(log.slice(-20));throw e}
+ }catch(e){e.message+='; steps='+JSON.stringify(log);throw e}
  return {status:s.gameStatus,keys:s.keys,players:s.players,steps:log.length};
 }
 test('Scripted Victory reaches the shared Gate through real engine actions for 1-4 controllers',()=>{
