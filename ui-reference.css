@@ -211,3 +211,21 @@ body{padding-bottom:112px!important}
  #board .board-axis{font-size:10px}
  .stat-values{font-size:11px}
 }
+
+/* Always-visible tile catalogue and status symbol strip. */
+.tile-reference-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile-reference-card{
+ min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;
+ padding:8px 4px;border:1px solid #665035;border-radius:12px;
+ background:linear-gradient(145deg,#211b15,#0d0c0b);text-align:center
+}
+.tile-reference-art{width:min(100%,76px);aspect-ratio:1;border:1px solid #9a7b4d;border-radius:10px;overflow:hidden;background:#070706;box-shadow:0 0 12px #d7a64c20}
+.tile-reference-art svg{width:100%;height:100%;display:block}
+.tile-reference-card b{font:600 12px/1.2 Georgia,serif;color:#f0d7ac}
+.tile-reference-card small{font:11px system-ui;color:#c9b28d}
+.tile-legend{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:12px;padding-top:10px;border-top:1px solid #5a452e}
+.tile-legend>div{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.legend-icon{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border:1px solid #9c7c4b;border-radius:50%;font:20px Georgia,serif;color:#f1d18e;background:radial-gradient(circle,#4b3820,#100e0c);box-shadow:0 0 10px #c9953d25}
+.tile-legend small{font:10px/1.25 system-ui;color:#cbb99e}
+.nerve-icon{color:#ffe19b}.key-icon{color:#f3d38b}.crumble-icon{color:#c9b08c}.pit-icon{color:#d9c7a8}
+@media(max-width:390px){.tile-reference-grid{gap:6px}.tile-reference-art{width:64px}.tile-reference-card{padding:7px 3px}}
