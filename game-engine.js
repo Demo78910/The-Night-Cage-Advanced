@@ -18,9 +18,8 @@ function deck(rng,controllers){
  let all=[],id=1;const random=rng||Math.random;
  function add(type,n,crumbCount){for(let i=0;i<n;i++)all.push(makeTile(type,'T'+String(id++).padStart(3,'0'),i<(crumbCount||0)))}
  add('key',6,6);add('wax',12,0);add('gate',4,0);add('straight',10,10);add('tee',30,0);add('cross',12,0);
- const passageways=all.filter(t=>['straight','tee','cross'].includes(t.type));shuffle(passageways,random);
- const openingIds=new Set(passageways.slice(0,2*Math.max(1,Math.min(4,Number(controllers)||1))).map(t=>t.id));
- const opening=all.filter(t=>openingIds.has(t.id));all=all.filter(t=>!openingIds.has(t.id));
+ const opening=[...all.filter(t=>t.type==='tee').slice(0,4),...all.filter(t=>t.type==='cross').slice(0,2),...all.filter(t=>t.type==='straight').slice(0,2)];
+ const openingIds=new Set(opening.map(t=>t.id));all=all.filter(t=>!openingIds.has(t.id));
  shuffle(opening,random);shuffle(all,random);
  return {drawPile:opening.concat(all),nextTileId:id};
 }
