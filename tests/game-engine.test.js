@@ -35,7 +35,7 @@ test('Game Master UI boots, starts a session and completes all four Start Tile p
  const document={getElementById(id){if(!elements.has(id))elements.set(id,makeElement());return elements.get(id)},createElement(){return makeElement()}};
  const store=new Map(),localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))};
  const fakeMath=Object.create(Math);fakeMath.random=()=>0.31;
- const build=()=>new Function('window','document','localStorage','confirm','alert','Math',source+';return {startOriginalGame,pick,apply,rotate,undo,chooseDraw,getState:()=>state,getSelected:()=>selected};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
+ const build=()=>new Function('window','document','localStorage','confirm','alert','Math',source+';return {startOriginalGame,pick,apply,rotate,undo,chooseDraw,legal,getState:()=>state,getSelected:()=>selected,getUndos:()=>undos};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
  let app=build();app.startOriginalGame();const resolveDraws=()=>{let guard=0;while(app.getState().pendingManualDraw&&guard++<20){document.getElementById('manualDrawType').value='tee';app.chooseDraw()}};app.pick(0);app.rotate();app.apply();resolveDraws();
  for(const p of [9,27,18]){app.pick(p);app.apply();resolveDraws()}
  const s=app.getState();
@@ -101,3 +101,59 @@ test('A Lights Out Prisoner may STAY by spending one Nerve',()=>{
 });
 test('Manual draw selection takes the requested tile type from the remaining deck',()=>{const s=E.fresh(seeded(41));const before=s.drawPile.length;const wanted=s.drawPile.find(t=>t.type==='wax');assert.ok(wanted);assert.equal(E.setManualDrawType(s,'wax').ok,true);const drawn=E.draw(s);assert.equal(drawn.type,'wax');assert.equal(s.drawPile.length,before-1);assert.equal(s.manualDrawType,null);assert.equal(E.setManualDrawType(s,'gate').ok,true);assert.equal(s.manualDrawType,'gate')});
 test('Manual draw pauses path placement until the physical tile type is chosen',()=>{const s=E.fresh(seeded(41));const result=E.startAt(s,14,seeded(42),null,0);assert.equal(result.ok,true);assert.ok(s.pendingManualDraw);const pending=s.pendingManualDraw;const type=s.drawPile.find(t=>['key','wax','gate','straight','tee','cross'].includes(t.type)).type;const resolved=E.resolveManualDraw(s,type,seeded(43),null);assert.equal(resolved.ok,true);assert.equal(s.board[pending.index].type,type);});
+
+test('Move Again permits MOVE only; STAY cannot leave the turn armed',()=>{
+ const s=playState();s.board[7]=tile('cross','A');s.board[8]=tile('cross','B');s.players[0]=7;s.nerve[0]=2;
+ assert.equal(E.move(s,8,seeded(),()=>false,false).ok,true);
+ assert.equal(E.spendNerve(s,'move-again').ok,true);
+ const before=E.clone(s),stay=E.stay(s,seeded(),()=>false);
+ assert.equal(stay.ok,false);assert.equal(stay.error,'Move Again ใช้ได้เฉพาะ MOVE');assert.deepEqual(s,before);
+ assert.equal(E.endTurn(s).ok,false);
+});
+test('A forced fall during Move Again clears the armed flag and allows the turn to finish',()=>{
+ const s=playState();s.board[7]=tile('cross','A');s.board[8]=tile('pit','P');s.players[0]=7;s.nerve[0]=1;s.turnAction='move';s.moveAgainArmed=true;
+ const r=E.move(s,8,seeded(),()=>false,false);assert.equal(r.ok,true);assert.equal(r.falling,true);assert.equal(s.moveAgainArmed,false);
+ assert.equal(E.chooseFallAxis(s,'row').ok,true);assert.equal(E.endTurn(s).ok,true);
+});
+test('All public turn actions are blocked without mutation while a manual draw is pending',()=>{
+ const calls=[
+  s=>E.startAt(s,1),s=>E.move(s,8),s=>E.stay(s),s=>E.endTurn(s),s=>E.chooseFallAxis(s,'row'),
+  s=>E.land(s,1),s=>E.scramble(s,1),s=>E.fallFromScramble(s),s=>E.replaceWithWax(s,1),
+  s=>E.passKey(s,0,1),s=>E.spendNerve(s,'move-again'),s=>E.removeForFlicker(s,1),s=>E.sustain(s)
+ ];
+ for(const call of calls){const s=playState();s.pendingManualDraw={who:0,index:1,dir:0};const before=E.clone(s);const result=call(s);assert.equal(result.ok,false);assert.equal(result.error,'เลือกไทล์ที่จั่วจริงก่อน');assert.deepEqual(s,before)}
+});
+test('Pit Jump falls back to an existing tile only when the chosen line has no empty spaces',()=>{
+ const s=playState();s.pendingFall={prisoner:0,pitIndex:6,axis:'row',line:1,readyTurnSerial:0};s.pendingFalls=[s.pendingFall];s.players[0]=null;
+ for(let i=6;i<12;i++)s.board[i]=tile('cross','L'+i);
+ const before=s.drawPile.length;assert.deepEqual(E.landingSpaces(s),[6,7,8,9,10,11]);
+ const r=E.land(s,6,seeded(),()=>false);assert.equal(r.ok,true);assert.equal(s.players[0],6);assert.equal(s.drawPile.length,before);
+});
+test('Final Flickers cannot remove an occupied tile while any unoccupied tile remains',()=>{
+ const s=playState();s.phase='flicker';s.finalFlickersPending=true;s.board[7]=tile('cross','A');s.board[8]=tile('gate','G');s.players[0]=8;
+ const before=E.clone(s);const rejected=E.removeForFlicker(s,8);assert.equal(rejected.ok,false);assert.deepEqual(s,before);
+ s.players=[7,8,7,8];const allowed=E.removeForFlicker(s,8);assert.equal(allowed.ok,true);
+});
+test('Game Master CHARGE UI does not crash and rolls back a failed CHARGE without stale Undo',()=>{
+ const source=fs.readFileSync(require('node:path').join(__dirname,'..','game-ui.js'),'utf8');
+ const elements=new Map(),makeElement=()=>({innerHTML:'',textContent:'',value:'',className:'',style:{},checked:false,disabled:false,appendChild(){},setAttribute(){},click(){}});
+ const document={getElementById(id){if(!elements.has(id))elements.set(id,makeElement());return elements.get(id)},createElement(){return makeElement()}};
+ const store=new Map(),localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))};
+ const fakeMath=Object.create(Math);fakeMath.random=()=>0.31;
+ const app=new Function('window','document','localStorage','confirm','alert','Math',source+';return {pick,apply,getState:()=>state,getUndos:()=>undos};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
+ const s=app.getState();s.phase='play';s.board[7]=tile('cross','A');s.board[8]=tile('wax','W');s.players[0]=7;s.nerve[0]=1;s.lights[0]=true;
+ app.pick(8);assert.doesNotThrow(()=>app.apply());assert.equal(s.nerve[0],0);assert.equal(s.pendingScramble.canFall,true);
+ const app2=new Function('window','document','localStorage','confirm','alert','Math',source+';return {pick,apply,getState:()=>state,getUndos:()=>undos};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
+ const s2=app2.getState();s2.phase='play';s2.board[7]=tile('cross','A');s2.board[8]=tile('wax','W');s2.players[0]=7;s2.nerve[0]=0;s2.lights[0]=true;
+ const before=E.clone(s2),undoCount=app2.getUndos().length;app2.pick(8);assert.doesNotThrow(()=>app2.apply());assert.deepEqual(s2,before);assert.equal(app2.getUndos().length,undoCount);
+});
+test('Game Master legal cells hide MOVE after action and hide CHARGE when Nerve is insufficient',()=>{
+ const source=fs.readFileSync(require('node:path').join(__dirname,'..','game-ui.js'),'utf8');
+ const elements=new Map(),makeElement=()=>({innerHTML:'',textContent:'',value:'',className:'',style:{},checked:false,disabled:false,appendChild(){},setAttribute(){}});
+ const document={getElementById(id){if(!elements.has(id))elements.set(id,makeElement());return elements.get(id)},createElement(){return makeElement()}};
+ const store=new Map(),localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))};
+ const fakeMath=Object.create(Math);fakeMath.random=()=>0.31;
+ const app=new Function('window','document','localStorage','confirm','alert','Math',source+';return {legal,getState:()=>state};')({NightCageEngine:E},document,localStorage,()=>true,()=>{},fakeMath);
+ const s=app.getState();s.phase='play';s.board[7]=tile('cross','A');s.board[8]=tile('cross','B');s.board[13]=tile('wax','W');s.players[0]=7;s.turnAction='move';s.moveAgainArmed=false;
+ assert.deepEqual(app.legal(),[]);s.moveAgainArmed=true;s.nerve[0]=0;assert.deepEqual(app.legal(),[8]);
+});
