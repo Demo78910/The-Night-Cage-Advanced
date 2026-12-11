@@ -23,6 +23,19 @@ test('Physical Lights Out MOVE places the real drawn tile in the newly entered s
  const before=s.drawPile.length;const r=E.move(s,8,seeded(),()=>false,false);assert.equal(r.pendingPhysicalDraw,true);assert.equal(s.players[0],8);assert.equal(s.board[8],null);
  assert.equal(E.resolvePhysicalDraw(s,'straight',seeded(),()=>false).ok,true);assert.equal(s.drawPile.length,before-1);assert.equal(s.board[8].type,'straight');assert.ok(E.orientations('straight',1).includes(s.board[8].rot));
 });
+test('Physical draw queue survives save/load between cards and resumes without losing draw counts',()=>{
+ const s=playState();s.physicalDrawMode=true;s.board[0]=tile('wax','W');s.board[1]=tile('cross','P');s.players[0]=1;
+ E.attack(s,[0],seeded(),()=>false);assert.equal(s.pendingPhysicalDraw.queue.length,3);
+ assert.equal(E.resolvePhysicalDraw(s,'key',seeded(),()=>false).ok,true);
+ const restored=JSON.parse(JSON.stringify(s));assert.equal(restored.pendingPhysicalDraw.queue.length,2);
+ assert.equal(E.resolvePhysicalDraw(restored,'tee',seeded(),()=>false).ok,true);
+ assert.equal(E.resolvePhysicalDraw(restored,'gate',seeded(),()=>false).ok,true);
+ assert.equal(restored.pendingPhysicalDraw,null);assert.equal(restored.drawPile.length,s.drawPile.length-2);assert.equal(restored.discardPile.length,3);
+});
+test('Unresolved physical draw queue blocks all unrelated turn actions without mutation',()=>{
+ const s=playState();s.physicalDrawMode=true;s.board[7]=tile('cross','S');s.players[0]=7;E.stay(s,seeded(),()=>false);
+ const before=E.clone(s);assert.equal(E.move(s,8,seeded(),()=>false,false).ok,false);assert.equal(E.endTurn(s).ok,false);assert.deepEqual(s,before);
+});
 test('Physical LAND and SCRAMBLE each wait for the actual tile before placing it',()=>{
  const s=playState();s.physicalDrawMode=true;s.board[7]=tile('cross','S');s.players[0]=null;s.pendingFalls=[{prisoner:0,pitIndex:6,axis:'row',line:1,readyTurnSerial:0}];s.pendingFall=s.pendingFalls[0];
  assert.equal(E.land(s,6,seeded(),()=>false).pendingPhysicalDraw,true);assert.equal(E.resolvePhysicalDraw(s,'key',seeded(),()=>false).ok,true);assert.equal(s.board[6].type,'key');assert.equal(s.players[0],6);assert.equal(s.keys[0],true);
