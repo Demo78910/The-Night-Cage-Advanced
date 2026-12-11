@@ -126,10 +126,10 @@ function startOriginalGame(){
   if(counts.tee<4||counts.cross<2||counts.straight<2){say('Custom Setup ต้องมี T-Bend อย่างน้อย 4, Crossroads 2 และ Straight 2 สำหรับ Opening Stack');return}
   if(Object.values(counts).reduce((a,b)=>a+b,0)===0){say('ต้องมีไพ่ในกองอย่างน้อย 1 ใบ');return}
  }
- const n=Number(document.getElementById('controllerCount')?.value||state.controllers||1),owners=state.owners||[0,0,0,0],names=state.playerNames||['Player 1'];
+ const n=Number(document.getElementById('setupControllerCount')?.value||document.getElementById('controllerCount')?.value||state.controllers||1);
  const setup={deckMode:mode,counts};
  selectedRotation=0;manualPreviewType='';manualPreviewRotation=0;
- snap();state=E.fresh(Math.random,n,setup);state.sessionStarted=true;state.controllers=n;state.owners=owners;state.playerNames=names;
+ snap();state=E.fresh(Math.random,n,setup);state.sessionStarted=true;state.controllers=n;
  state.setupConfig={counts:{...counts},startTiles:4,boardSize:6,deckMode:mode};selected=14;save();render();
  say('ตั้งค่าเกมเรียบร้อย · '+(mode==='custom'?'Custom Deck':'Standard Deck')+' · '+Object.values(counts).reduce((a,b)=>a+b,0)+' ใบ · ผู้เล่น '+n+' คน');
 }
@@ -204,10 +204,17 @@ function choose(){render()}
 function rotateManual(direction){if(!state.pendingManualDraw){say('ตอนนี้ไม่มีไพ่ที่รอวาง');return}const type=manualPreviewType||document.getElementById('manualDrawType')?.value||'',opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}],target=opts.find(o=>o.index===selected),rots=type&&target?E.orientations(type,target.dir):[];if(!rots.length){say('เลือกช่องว่างและชนิดไพ่ก่อนหมุน');return}let at=rots.indexOf(manualPreviewRotation);if(at<0)at=0;manualPreviewRotation=rots[(at+(direction<0?-1:1)+rots.length)%rots.length];say('หมุน '+tileTypeName(type)+' ในช่อง '+E.label(selected)+' · '+(manualPreviewRotation*90)+'°');render()}
 function rotate(){if(state.pendingManualDraw){rotateManual(1);return}if(state.phase!=='setup'){say('หมุนได้เฉพาะ Start Tile หรือไพ่ที่กำลังรอวาง');return}selectedRotation=(selectedRotation+1)%4;say('หมุน Start Tile เป็น '+(selectedRotation*90)+'°');render()}
 function setMode(){render()}
+function updateSetupTotal(){
+ const fields=['key','wax','gate','straight','tee','cross'],mode=document.getElementById('setupDeckMode')?.value||'standard';
+ const defaults={key:6,wax:12,gate:4,straight:10,tee:32,cross:14};
+ const total=fields.reduce((sum,type)=>sum+(mode==='standard'?defaults[type]:Math.max(0,Number(document.getElementById('setupCount-'+type)?.value)||0)),0);
+ const el=document.getElementById('setupTotal');if(el)el.textContent='รวมกองจั่ว '+total+' ใบ';
+}
 function setupDeckModeChanged(){
  const mode=document.getElementById('setupDeckMode')?.value||'standard',custom=mode==='custom';
  document.querySelectorAll('[data-custom-deck-field]').forEach(el=>{el.disabled=!custom});
  const note=document.getElementById('setupModeNote');if(note)note.textContent=custom?'ระบบจะใช้จำนวนไพ่ที่กรอก และยังคงใช้กติกา Original Standard 2020 · Opening Stack ต้องมี T-Bend 4, Crossroads 2, Straight 2':'ใช้จำนวนไพ่ตามชุด Original Standard 2020 · 78 ใบ';
+ updateSetupTotal();
 }
 
 function switchGameMode(){say('Original Standard เป็นโหมดหลัก · Advanced ปิดไว้เพื่อไม่ให้กติกาปะปน')}
@@ -248,6 +255,9 @@ function render(){
  renderTileReference();
  const setupPanel=document.getElementById('gameSetupPanel');if(setupPanel)setupPanel.style.display=state.sessionStarted?'none':'block';
  const setupMode=document.getElementById('setupDeckMode');if(setupMode&&document.activeElement!==setupMode)setupMode.value=state.setupConfig?.deckMode||'standard';
+ const setupPlayers=document.getElementById('setupControllerCount'),legacyPlayers=document.getElementById('controllerCount');if(setupPlayers)setupPlayers.value=String(state.controllers||1);if(legacyPlayers)legacyPlayers.value=String(state.controllers||1);
+ if(state.setupConfig?.counts){for(const [type,count] of Object.entries(state.setupConfig.counts)){const input=document.getElementById('setupCount-'+type);if(input&&document.activeElement!==input)input.value=count}}
+ updateSetupTotal();
  document.getElementById('turnTitle').textContent=state.phase==='setup'?'SETUP '+(state.setupIndex+1)+'/4':'TURN '+N[current()];
  document.getElementById('round').textContent='Draw '+state.drawPile.length+' · Discard '+state.discardPile.length;
  document.getElementById('drawCount').textContent=state.drawPile.length;document.getElementById('discardCount').textContent=state.discardPile.length;updateManualDraw();
