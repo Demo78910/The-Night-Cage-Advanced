@@ -198,7 +198,7 @@ function render(){
  const counts={};state.drawPile.concat(state.discardPile,state.board.filter(Boolean)).forEach(t=>counts[t.type]=(counts[t.type]||0)+1);
  document.getElementById('inventory').innerHTML=['key','wax','gate','straight','tee','cross'].map(k=>'<div class="row"><span>'+({key:'Key',wax:'Wax Eater',gate:'Gate',straight:'Straight',tee:'T',cross:'Four-way'})[k]+'</span><b>'+(counts[k]||0)+'</b></div>').join('');
  document.getElementById('light').checked=state.lights[current()];
- document.getElementById('modeDescription').textContent='Standard Mode · คู่มือที่แนบ · 4 Prisoners · กระดาน 6×6 · ผู้เล่นจริง 1–4 คน';document.getElementById('modeLabel').textContent='STANDARD MODE · RULEBOOK 2020 · 6×6';
+ document.getElementById('modeDescription').textContent='กำลังเล่น Standard · คู่มือที่แนบ · 4 Prisoners · 6×6 · ผู้เล่นจริง 1–4 คน · Advanced และโหมด 5 คนยังไม่เปิดใช้จนกว่าจะเพิ่มกฎเฉพาะครบ';document.getElementById('modeLabel').textContent='STANDARD MODE · RULEBOOK 2020 · 6×6';
  const loadPanel=document.getElementById('loadDecision');if(loadPanel)loadPanel.style.display=loadDecisionPending?'block':'none';
  coach();previewSelectedMove();save();
 }
