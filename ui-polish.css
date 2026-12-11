@@ -201,3 +201,8 @@ button{min-height:44px}
 #voiceToggle{width:100%;margin:0}
 #history{max-height:240px;overflow:auto}
 @media(max-width:360px){body{padding-left:8px;padding-right:8px}#board{gap:3px;padding:5px}.stat{padding:8px;font-size:12px}.draw-card{min-height:112px}.draw-card-art{width:60px;height:60px}}
+
+/* Distinct prisoner tokens and matching player status cards. */
+.prisoner-token{width:clamp(19px,5vw,27px);height:clamp(19px,5vw,27px);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px!important;font-weight:900;color:#101722!important;border:2px solid #f7f4e8;box-shadow:0 2px 5px #000b;line-height:1}
+.prisoner-token.p0{background:#facc15}.prisoner-token.p1{background:#c4b5fd}.prisoner-token.p2{background:#f87171}.prisoner-token.p3{background:#60a5fa}
+.stat-p0{border-left:4px solid #facc15}.stat-p1{border-left:4px solid #c4b5fd}.stat-p2{border-left:4px solid #f87171}.stat-p3{border-left:4px solid #60a5fa}
