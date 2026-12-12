@@ -314,3 +314,25 @@ test('Pit Jump existing-tile fallback excludes Pits and occupied non-Gate tiles'
  s.board[6]=tile('cross','A');s.board[7]=tile('cross','B');s.board[8]=tile('pit','P');s.board[9]=tile('gate','G');s.board[10]=tile('cross','C');s.board[11]=tile('cross','D');s.players[1]=7;s.players[2]=9;
  assert.deepEqual(E.landingSpaces(s),[6,9,10,11]);
 });
+
+test('Rulebook threat preview: Wax Eater uses connected rays and wraps board',()=>{
+ const s=playState();s.board[0]=tile('wax','W');s.board[1]=tile('cross','A');s.board[5]=tile('cross','B');s.players[0]=1;
+ const t=E.monsterThreat(s,0);assert.equal(t.type,'wax');assert.ok(t.range.has(1));assert.ok(t.range.has(5));assert.deepEqual(t.affectedPrisoners,[0]);assert.equal(t.penalty,3);
+});
+test('Rulebook threat preview: Keeper attacks three facing directions and leaves rear safe',()=>{
+ const s=playState();s.board[14]=tile('keeper','K',0);for(const i of [8,13,15,20])s.board[i]=tile('cross','C'+i);
+ const t=E.monsterThreat(s,14);assert.ok(t.range.has(8));assert.ok(t.range.has(13));assert.ok(t.range.has(15));assert.ok(!t.range.has(20));assert.equal(t.safeSide,2);assert.equal(t.rangedPenalty,1);assert.equal(t.contactPenalty,3);
+});
+test('Rulebook threat preview: Pathless crosses full row and column through gaps',()=>{
+ const s=playState();s.board[14]=tile('pathless','P');s.players[0]=2;
+ const t=E.monsterThreat(s,14);assert.equal(t.range.size,10);assert.ok(t.range.has(2));assert.ok(t.range.has(12));assert.ok(t.range.has(26));assert.ok(!t.range.has(14));assert.deepEqual(t.affectedPrisoners,[0]);assert.equal(t.blockable,false);
+});
+test('Rulebook threat preview: Pit Fiend marks diagonal rays through empty spaces without wrapping',()=>{
+ const s=playState();s.board[14]=tile('pitfiend','F');s.players[0]=0;s.players[1]=7;
+ const t=E.monsterThreat(s,14);assert.ok(t.pitCells.has(14));assert.ok(t.pitCells.has(7));assert.ok(t.pitCells.has(0));assert.ok(t.pitCells.has(21));assert.ok(!t.pitCells.has(35));assert.deepEqual(t.affectedPrisoners,[0,1]);assert.equal(t.wraps,false);
+});
+test('Rulebook threat preview: Dirge footprint is a 3 by 3 area and reports board-edge overflow',()=>{
+ const s=playState();s.board[14]=tile('dirge','D');s.players[0]=7;s.players[1]=35;
+ const t=E.monsterThreat(s,14);assert.equal(t.footprint.size,9);assert.ok(t.footprint.has(7));assert.ok(t.footprint.has(21));assert.deepEqual(t.affectedPrisoners,[0]);assert.equal(t.mustFitBoard,true);
+ const edge=E.monsterThreat(Object.assign(s,{board:s.board.map((x,i)=>i===0?tile('dirge','DE'):x)}),0);assert.equal(edge.footprint.size,4);assert.equal(edge.mustFitBoard,false);
+});
