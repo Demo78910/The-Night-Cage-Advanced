@@ -29,7 +29,7 @@ function deck(rng,controllers,composition){
 }
 function fresh(rng,controllers,setup){
  const controllerCount=Math.max(1,Math.min(4,Number(controllers)||1));
- const counts={...STANDARD_COUNTS,...(setup?.counts||{})};
+ const counts=setup?.deckMode==='custom'?{...STANDARD_COUNTS,...(setup?.counts||{})}:{...STANDARD_COUNTS};
  const d=deck(rng||Math.random,controllerCount,counts);
  return {version:3,mode:'standard',deckMode:setup?.deckMode==='custom'?'custom':'standard',setupConfig:{counts:{...d.counts},startTiles:4,boardSize:6},board:Array(N).fill(null),players:[null,null,null,null],keys:[false,false,false,false],lights:[true,true,true,true],nerve:[1,1,1,1],drawPile:d.drawPile,discardPile:[],nextTileId:d.nextTileId,turn:0,turnSerial:0,phase:'setup',setupIndex:0,pendingManualDraw:null,pendingPhysicalDraw:null,pendingFillPlayers:[],physicalDrawMode:true,manualDrawMode:true,setupPlaced:0,setupOpen:[],pendingFall:null,pendingFalls:[],turnAction:null,extraMoves:0,moveAgainArmed:false,finalFlickers:false,finalFlickersPending:false,flickerDoneThisTurn:false,pendingScramble:null,pendingReplacement:null,pendingCollapse:null,pendingNerveGain:[0,0,0,0],pendingKeyPass:null,gameStatus:null,gameReason:'',history:[],log:['เริ่มเกม Original Standard · '+(setup?.deckMode==='custom'?'Custom Deck':'Standard Deck')+' · 4 Prisoners · กระดาน 6×6'],controllers:controllerCount,owners:controllerCount===1?[0,0,0,0]:controllerCount===2?[0,0,1,1]:controllerCount===3?[0,1,2,0]:[0,1,2,3],playerNames:Array.from({length:controllerCount},(_,i)=>'Player '+(i+1)),lastAction:null};
 }
