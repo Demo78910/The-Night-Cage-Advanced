@@ -38,6 +38,12 @@ function tileSvg(t){
    x+='<path d="M38 50L47 59 65 39" fill="none" stroke="'+light+'" stroke-width="5" stroke-linecap="round"/>';
  }else if(type==='start'){
    x+='<circle cx="50" cy="50" r="8" fill="'+gold+'" stroke="'+light+'" stroke-width="2"/><path d="M50 35V42M50 58V65M35 50H42M58 50H65" stroke="'+light+'" stroke-width="2"/>';
+ }else if(type==='straight'){
+   x+='<circle cx="50" cy="50" r="13" fill="#17120d" stroke="'+gold+'" stroke-width="2"/><path d="M50 39L53 47 61 50 53 53 50 61 47 53 39 50 47 47Z" fill="'+light+'" stroke="'+gold+'" stroke-width="1.5"/><circle cx="50" cy="50" r="3" fill="'+gold+'"/>';
+ }else if(type==='tee'){
+   x+='<circle cx="50" cy="50" r="14" fill="#17120d" stroke="'+gold+'" stroke-width="2"/><path d="M50 39V50M39 50H61M43 57L50 50 57 57" fill="none" stroke="'+light+'" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="50" r="4" fill="'+gold+'"/>';
+ }else if(type==='cross'){
+   x+='<circle cx="50" cy="50" r="17" fill="#17120d" stroke="'+gold+'" stroke-width="2"/><path d="M50 34L54 46 66 50 54 54 50 66 46 54 34 50 46 46Z" fill="'+light+'" stroke="'+gold+'" stroke-width="1.5"/><circle cx="50" cy="50" r="4" fill="'+gold+'"/>';
  }else{
    x+='<circle cx="50" cy="50" r="5" fill="'+gold+'"/>';
  }
