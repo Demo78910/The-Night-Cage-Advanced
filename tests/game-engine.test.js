@@ -6,6 +6,24 @@ const E = global.NightCageEngine;
 function seeded(seed=17){let x=seed;return ()=>((x=(x*48271)%2147483647)/2147483647)}
 function tile(type,id,rot=0,crumbling){return {...E.makeTile(type,id,crumbling),rot}}
 function playState(){const s=E.fresh(seeded());s.phase='play';s.physicalDrawMode=false;return s}
+test('Custom setup builds the physical draw stack from the exact entered tile counts',()=>{
+ const counts={key:2,wax:1,gate:0,straight:3,tee:5,cross:4};
+ const s=E.fresh(seeded(),2,{deckMode:'custom',counts});
+ assert.equal(s.deckMode,'custom');
+ assert.deepEqual(s.setupConfig.counts,counts);
+ assert.equal(s.drawPile.length,15);
+ const actual={};for(const t of s.drawPile)actual[t.type]=(actual[t.type]||0)+1;
+ assert.deepEqual(actual,{key:2,wax:1,straight:3,tee:5,cross:4});
+ assert.equal(s.controllers,2);
+ assert.equal(s.setupConfig.startTiles,4);
+ assert.equal(s.setupConfig.boardSize,6);
+});
+test('Standard setup still uses the official 78-tile composition',()=>{
+ const s=E.fresh(seeded(),1,{deckMode:'standard',counts:{key:1}});
+ assert.equal(s.deckMode,'standard');
+ assert.equal(s.drawPile.length,78);
+ assert.deepEqual(s.setupConfig.counts,{key:6,wax:12,gate:4,straight:10,tee:32,cross:14});
+});
 test('Physical draw mode queues Wax Eater attack discards and consumes the actual reported tile types',()=>{
  const s=playState();s.physicalDrawMode=true;s.board[0]=tile('wax','W');s.board[1]=tile('cross','P');s.players[0]=1;
  const before=s.drawPile.length,discard=s.discardPile.length,events=E.attack(s,[0],seeded(),()=>false);
