@@ -130,10 +130,12 @@ function startOriginalGame(){
   if(Object.values(counts).reduce((a,b)=>a+b,0)===0){say('ต้องมีไพ่ในกองอย่างน้อย 1 ใบ');return}
  }
  const n=Number(document.getElementById('setupControllerCount')?.value||document.getElementById('controllerCount')?.value||state.controllers||1);
- const setup={deckMode:mode,counts};
+ const monsterFields=['wax-standard','wax-advanced','keeper','pitfiend','pathless','omens'],monsterCounts={};
+ for(const type of monsterFields){const el=document.getElementById('setupCount-'+type),value=Number(el?.value);if(!Number.isInteger(value)||value<0||value>200){say('จำนวน '+type+' ต้องเป็นเลขจำนวนเต็ม 0–200');return}monsterCounts[type]=value}
+ const setup={deckMode:mode,counts,monsterCounts};
  selectedRotation=0;manualPreviewType='';manualPreviewRotation=0;
  snap();state=E.fresh(Math.random,n,setup);state.sessionStarted=true;state.controllers=n;
- state.setupConfig={counts:{...counts},startTiles:4,boardSize:6,deckMode:mode};selected=14;setupPanelOpen=false;save();render();
+ state.setupConfig={counts:{...counts},monsterCounts:{...monsterCounts},startTiles:4,boardSize:6,deckMode:mode};selected=14;setupPanelOpen=false;save();render();
  say('ตั้งค่าเกมเรียบร้อย · '+(mode==='custom'?'Custom Deck':'Standard Deck')+' · '+Object.values(counts).reduce((a,b)=>a+b,0)+' ใบ · ผู้เล่น '+n+' คน');
 }
 function apply(){
@@ -270,6 +272,7 @@ function render(){
  const setupPlayers=document.getElementById('setupControllerCount'),legacyPlayers=document.getElementById('controllerCount');if(setupPlayers)setupPlayers.value=String(state.controllers||1);if(legacyPlayers)legacyPlayers.value=String(state.controllers||1);
  if(state.setupConfig?.counts){for(const [type,count] of Object.entries(state.setupConfig.counts)){const input=document.getElementById('setupCount-'+type);if(input&&document.activeElement!==input)input.value=count}}
  updateSetupTotal();
+ if(state.setupConfig?.monsterCounts){for(const [type,count] of Object.entries(state.setupConfig.monsterCounts)){const input=document.getElementById('setupCount-'+type);if(input&&document.activeElement!==input)input.value=count}}
  document.getElementById('turnTitle').textContent=state.phase==='setup'?'SETUP '+(state.setupIndex+1)+'/4':'TURN '+N[current()];
  document.getElementById('round').textContent='Draw '+state.drawPile.length+' · Discard '+state.discardPile.length;
  document.getElementById('drawCount').textContent=state.drawPile.length;document.getElementById('discardCount').textContent=state.discardPile.length;updateManualDraw();
