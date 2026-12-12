@@ -232,7 +232,20 @@ function setupDeckModeChanged(){
 }
 
 function switchGameMode(){say('Original Standard เป็นโหมดหลัก · Advanced ปิดไว้เพื่อไม่ให้กติกาปะปน')}
-function previewAttack(){const t=state.board[selected],out=document.getElementById('attackInfo');if(t?.type!=='wax'){out.textContent='เลือกช่อง Wax Eater ก่อน';return}const cells=Array.from(E.monsterRays(state,selected)).sort((a,b)=>a-b);out.textContent='Wax Eater ที่ '+E.label(selected)+' · ระยะโจมตีตามทางเชื่อม: '+(cells.length?cells.map(E.label).join(', '):'ไม่มีช่องในแนวโจมตี')+' · '+cells.length+' ช่อง';render()}
+function previewAttack(){
+ const out=document.getElementById('attackInfo'),threat=E.monsterThreat(state,selected);
+ if(!threat){out.textContent='เลือกช่องที่มีอสูรหรือบอสที่รองรับก่อน';return}
+ const fmt=set=>[...set].sort((a,b)=>a-b).map(E.label).join(', ')||'ไม่มี';
+ const names={wax:'Wax Eater',keeper:'Keeper',pathless:'Pathless',pitfiend:'Pit Fiend',dirge:'Dirge'};
+ let parts=[names[threat.type]+' ที่ '+threat.label];
+ if(threat.type==='wax')parts.push('แนวโจมตี 4 ทิศตาม Passageway = '+fmt(threat.range),'ทิ้ง 3 ไทล์; Block ได้ด้วย Nerve');
+ if(threat.type==='keeper')parts.push('แนวโจมตี 3 ทิศ (ด้านหลังปลอดภัย) = '+fmt(threat.range),'โจมตีระยะไกลทิ้ง 1 ไทล์ / Block ไม่ได้ · เดินชนจากด้านหน้า/ด้านข้างทิ้ง 3 / Block ได้');
+ if(threat.type==='pathless')parts.push('แนวแถวและคอลัมน์ทะลุช่องว่างและกำแพง = '+fmt(threat.range),'ทิ้ง 5 ไทล์ · Block ไม่ได้');
+ if(threat.type==='pitfiend')parts.push('พื้นที่แนวทแยงที่จะกลายเป็น Pit = '+fmt(threat.pitCells),'ไม่วนขอบกระดาน · Prisoner ในพื้นที่ตกทันที');
+ if(threat.type==='dirge')parts.push('พื้นที่บอส = '+fmt(threat.footprint),'ครอบครอง '+threat.footprintSize+'/9 ช่อง'+(threat.mustFitBoard?'':' · ตำแหน่งนี้ไม่ครบ 3×3 ภายในกระดาน'));
+ if(threat.affectedPrisoners.length)parts.push('Prisoner ที่อยู่ในพื้นที่: '+threat.affectedPrisoners.map(p=>'P'+(p+1)).join(', '));
+ out.textContent=parts.join(' · ');render()
+}
 function coachShowBoardHelp(){alert('Original Standard: MOVE 1 ช่องตาม Pathway · STAY รับ Nerve และทิ้ง 1 Tile · Crumbling กลายเป็น Pit ในเทิร์นถัดไป · Wax Eater โจมตี 4 ทิศและ Chain Reaction · Lights Out บังคับ MOVE · Draw Stack หมดเข้าสู่ Final Flickers')}
 function monsterGuide(){return '<div><b>Wax Eater</b><ul><li>โจมตี 4 ทิศตาม Pathway ที่ต่อเนื่อง และวนขอบกระดานได้</li><li>ถูกกระตุ้นเมื่อ Prisoner MOVE เข้าไป อยู่ใน หรือ MOVE ออกจากแนวโจมตี; ถ้าตก Pit จะกระตุ้นได้แต่ผู้ที่ตกจะหลบการโจมตี</li><li>ช่องว่างและ Pit หยุดแนวโจมตี; ถ้า Wax Eater ถูกโจมตีต่อเนื่องจะเกิด Chain Reaction</li><li>ผู้ถูกโจมตีทิ้ง Draw Stack 3 แผ่นและ LIGHTS OUT; ใช้ Nerve Block เพื่อลดเหลือ 2 แผ่น</li><li>เมื่อ Prisoner เข้า Wax Eater มันกลายเป็น Pit; จากนั้นต้อง SCRAMBLE ไปช่องติดกัน (CHARGE เลือก FALL ได้)</li></ul><b>LIGHTS OUT</b><ul><li>ต้อง MOVE ทุกเทิร์น; ถ้าเข้าไปช่องว่าง ให้จั่วเฉพาะช่องที่เดินเข้า และช่องที่เดินออกจะถูกทิ้งถ้าไม่มีแสงจาก Prisoner อื่น</li><li>เมื่ออยู่ติดกับ Prisoner ที่มีแสงผ่าน Pathway ที่เชื่อมกัน เทียนจะติดอีกครั้ง และเติมช่องเปิดเมื่อจบเทิร์น</li></ul><b>CRUMBLING</b><ul><li>มีเฉพาะ Start, Straight และ Key Tile</li><li>เมื่อ MOVE ออกจากแผ่น Crumbling แผ่นเดิมกลายเป็น Pit; ถ้า STAY บนแผ่นนั้นจะตก Pit</li></ul><b>PIT JUMP</b><ul><li>เลือกแนวแถวหรือคอลัมน์ตอนตก; เทิร์นถัดไปจั่ว Tile ไปลงช่องว่างที่ยังไม่มีแสงในแนวนั้น</li></ul><b>FINAL FLICKERS</b><ul><li>เมื่อ Draw Stack หมด หลังจบแต่ละเทิร์นต้องทิ้ง Tile ใดก็ได้ 1 แผ่น หรือใช้ Nerve Sustain เพื่อข้ามการทิ้งครั้งนั้น</li></ul></div>'}
 function coach(){
