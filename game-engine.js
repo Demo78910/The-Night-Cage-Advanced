@@ -132,6 +132,42 @@ function lineFrom(s,monster,dir){
  return cells;
 }
 function monsterRays(s,m){let cells=new Set();for(const d of DIRS)for(const i of lineFrom(s,m,d))cells.add(i);return cells}
+
+/* Rulebook threat geometry (Night Cage Rules 10-15-20.pdf, pp.12, 16-19).
+   These are preview calculations only; they do not resolve an attack or mutate state. */
+function monsterThreat(s,index){
+ const tile=s.board[index];if(!tile)return null;
+ const type=tile.type,range=new Set(),footprint=new Set(),pitCells=new Set(),details={type,index,label:label(index),range,footprint,pitCells,affectedPrisoners:[],wraps:false,blockedBy:'none'};
+ const add=(set,i)=>{if(i>=0&&i<N)set.add(i)};
+ if(type==='wax'){
+  for(const i of monsterRays(s,index))add(range,i);
+  details.wraps=true;details.blockedBy='ช่องว่าง / Pit / Passageway ที่ไม่เชื่อม';details.penalty=3;details.blockable=true;
+ }else if(type==='keeper'){
+  const facing=((Number(tile.facing??tile.rot)||0)%4+4)%4,rear=(facing+2)%4;
+  for(const d of DIRS)if(d!==rear)for(const i of lineFrom(s,index,d))add(range,i);
+  details.facing=facing;details.safeSide=rear;details.wraps=true;details.blockedBy='ช่องว่าง / Pit / Passageway ที่ไม่เชื่อม';details.rangedPenalty=1;details.rangedBlockable=false;details.contactPenalty=3;details.contactBlockable=true;
+ }else if(type==='pathless'){
+  const row=Math.floor(index/6),col=index%6;
+  for(let c=0;c<6;c++)if(c!==col)add(range,row*6+c);
+  for(let r=0;r<6;r++)if(r!==row)add(range,r*6+col);
+  details.wraps=true;details.blockedBy='ไม่ถูกหยุดด้วยกำแพง ช่องว่าง หรือ Pit';details.penalty=5;details.blockable=false;
+ }else if(type==='pitfiend'){
+  add(pitCells,index);
+  const r0=Math.floor(index/6),c0=index%6;
+  for(const [dr,dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]){
+   let r=r0+dr,c=c0+dc;
+   while(r>=0&&r<6&&c>=0&&c<6){const i=r*6+c;add(pitCells,i);r+=dr;c+=dc}
+  }
+  details.wraps=false;details.blockedBy='ขอบกระดานเท่านั้น';details.turnsIntoPit=true;
+ }else if(type==='dirge'){
+  const r0=Math.floor(index/6),c0=index%6;
+  for(let r=r0-1;r<=r0+1;r++)for(let c=c0-1;c<=c0+1;c++)if(r>=0&&r<6&&c>=0&&c<6)add(footprint,r*6+c);
+  details.footprintSize=footprint.size;details.mustFitBoard=footprint.size===9;details.turnsIntoPit=true;
+ }else return null;
+ const affected=new Set([...range,...footprint,...pitCells]);
+ details.affectedPrisoners=s.players.map((p,who)=>p!=null&&affected.has(p)?who:null).filter(x=>x!==null);
+ return details;
+}
 function attack(s,triggered,rng,askBlock){
  const queue=[...new Set(triggered)],done=new Set(),events=[];
  while(queue.length){
@@ -342,6 +378,6 @@ function removeForFlicker(s,index){
 }
 function sustain(s){const r=spendNerve(s,'sustain');if(r.ok){s._sustained=true;s.flickerDoneThisTurn=true;s.finalFlickersPending=false;s.phase='play'}return r}
 function undoSnapshot(s){return clone(s)}
-const api={SIZE,N,DIRS,MASKS,CRUMBLING,LABELS,clone,exits,step,label,connected,fresh,makeTile,litSet,darkTiles,openDirections,orientations,autoOrient,fillOpen,resolvePhysicalDraw,startAt,monsterRays,attack,triggerForMove,checkEnd,fall,chooseFallAxis,landingSpaces,land,connectedMoves,legalEmptyMoves,move,stay,passKey,spendNerve,endTurn,removeForFlicker,sustain,discardDarkness,removeTile,draw,setManualDrawType,resolveManualDraw,scramble,scrambleOptions,fallFromScramble,relightAdjacent,settleRelight,replaceWithWax,isIlluminatedSpace,triggeredByMove};
+const api={SIZE,N,DIRS,MASKS,CRUMBLING,LABELS,clone,exits,step,label,connected,fresh,makeTile,litSet,darkTiles,openDirections,orientations,autoOrient,fillOpen,resolvePhysicalDraw,startAt,monsterRays,monsterThreat,attack,triggerForMove,checkEnd,fall,chooseFallAxis,landingSpaces,land,connectedMoves,legalEmptyMoves,move,stay,passKey,spendNerve,endTurn,removeForFlicker,sustain,discardDarkness,removeTile,draw,setManualDrawType,resolveManualDraw,scramble,scrambleOptions,fallFromScramble,relightAdjacent,settleRelight,replaceWithWax,isIlluminatedSpace,triggeredByMove};
 root.NightCageEngine=api;
 })(typeof window!=='undefined'?window:globalThis);
