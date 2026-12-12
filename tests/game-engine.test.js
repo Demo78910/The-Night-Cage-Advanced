@@ -329,7 +329,7 @@ test('Rulebook threat preview: Pathless crosses full row and column through gaps
 });
 test('Rulebook threat preview: Pit Fiend marks diagonal rays through empty spaces without wrapping',()=>{
  const s=playState();s.board[14]=tile('pitfiend','F');s.players[0]=0;s.players[1]=7;
- const t=E.monsterThreat(s,14);assert.ok(t.pitCells.has(14));assert.ok(t.pitCells.has(7));assert.ok(t.pitCells.has(0));assert.ok(t.pitCells.has(21));assert.ok(!t.pitCells.has(35));assert.deepEqual(t.affectedPrisoners,[0,1]);assert.equal(t.wraps,false);
+ const t=E.monsterThreat(s,14);assert.ok(t.pitCells.has(14));assert.ok(t.pitCells.has(7));assert.ok(t.pitCells.has(0));assert.ok(t.pitCells.has(21));assert.ok(t.pitCells.has(35));assert.deepEqual(t.affectedPrisoners,[0,1]);assert.equal(t.wraps,false);
 });
 test('Rulebook threat preview: Dirge footprint is a 3 by 3 area and reports board-edge overflow',()=>{
  const s=playState();s.board[14]=tile('dirge','D');s.players[0]=7;s.players[1]=35;
