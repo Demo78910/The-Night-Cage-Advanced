@@ -1,6 +1,6 @@
 'use strict';
 const E=window.NightCageEngine, C=['🟡','🟣','🔴','🔵'], N=['เหลือง','ม่วง','แดง','ฟ้า'];
-let state,selected=14,selectedRotation=0,manualPreviewRotation=0,manualPreviewType='',undos=[],loadDecisionPending=false,loadBackupRaw=null,loadBackupKey=null;
+let state,selected=14,selectedRotation=0,manualPreviewRotation=0,manualPreviewType='',setupPanelOpen=false,undos=[],loadDecisionPending=false,loadBackupRaw=null,loadBackupKey=null;
 try{undos=JSON.parse(localStorage.getItem('tnc-original-undo'))||[]}catch(e){undos=[]}
 const savedRaw=localStorage.getItem('tnc-original-v3');
 if(savedRaw){try{state=JSON.parse(savedRaw)}catch(e){loadDecisionPending=true;loadBackupRaw=savedRaw}}
@@ -130,7 +130,7 @@ function startOriginalGame(){
  const setup={deckMode:mode,counts};
  selectedRotation=0;manualPreviewType='';manualPreviewRotation=0;
  snap();state=E.fresh(Math.random,n,setup);state.sessionStarted=true;state.controllers=n;
- state.setupConfig={counts:{...counts},startTiles:4,boardSize:6,deckMode:mode};selected=14;save();render();
+ state.setupConfig={counts:{...counts},startTiles:4,boardSize:6,deckMode:mode};selected=14;setupPanelOpen=false;save();render();
  say('ตั้งค่าเกมเรียบร้อย · '+(mode==='custom'?'Custom Deck':'Standard Deck')+' · '+Object.values(counts).reduce((a,b)=>a+b,0)+' ใบ · ผู้เล่น '+n+' คน');
 }
 function apply(){
@@ -210,6 +210,9 @@ function updateSetupTotal(){
  const total=fields.reduce((sum,type)=>sum+(mode==='standard'?defaults[type]:Math.max(0,Number(document.getElementById('setupCount-'+type)?.value)||0)),0);
  const el=document.getElementById('setupTotal');if(el)el.textContent='รวมกองจั่ว '+total+' ใบ';
 }
+function openGameSetup(){
+ setupPanelOpen=true;const panel=document.getElementById('gameSetupPanel');if(panel){panel.style.display='block';if(typeof panel.scrollIntoView==='function')panel.scrollIntoView({behavior:'smooth',block:'start'})}
+}
 function setupDeckModeChanged(){
  const mode=document.getElementById('setupDeckMode')?.value||'standard',custom=mode==='custom';
  document.querySelectorAll('[data-custom-deck-field]').forEach(el=>{el.disabled=!custom});
@@ -253,7 +256,7 @@ function render(){
  const board=document.getElementById('board'),moves=new Set(legal()),lit=E.litSet(state);board.innerHTML='<span class="board-axis corner"></span>'+['A','B','C','D','E','F'].map(v=>'<span class="board-axis">'+v+'</span>').join('');
  for(let i=0;i<36;i++){if(i%6===0){const axis=document.createElement('span');axis.className='board-axis row-axis';axis.textContent=String(Math.floor(i/6)+1);board.appendChild(axis)}const t=state.board[i],ps=state.players.map((p,j)=>p===i?j:null).filter(j=>j!==null),b=document.createElement('button');b.className='cell'+(selected===i?' sel':'')+(moves.has(i)?' legal':'')+(state.pendingManualDraw&&selected===i?' preview':'');b.type='button';b.title=state.pendingManualDraw?'ช่อง '+E.label(i)+' · แตะเพื่อเลือก/หมุนไทล์':E.label(i);b.setAttribute('aria-label',b.title);let preview='';if(!t&&state.phase==='setup'&&selected===i)preview=tileSvg({...E.makeTile('start','PREVIEW'),rot:selectedRotation}).replace('<svg','<svg style="opacity:.68;filter:drop-shadow(0 0 5px #facc15)"');else if(!t&&state.pendingManualDraw&&selected===i){const type=document.getElementById('manualDrawType')?.value||'',opts=state.pendingManualDraw.options||[{index:state.pendingManualDraw.index,dir:state.pendingManualDraw.dir}],target=opts.find(o=>o.index===i);if(type&&target&&E.orientations(type,target.dir).includes(manualPreviewRotation))preview=tileSvg({...E.makeTile(type,'PREVIEW'),rot:manualPreviewRotation}).replace('<svg','<svg style="opacity:.72;filter:drop-shadow(0 0 5px #38bdf8)"')};b.innerHTML=(t?tileSvg(t):preview)+ps.map(j=>prisonerTokenSvg(j)).join('')+(ps.length?'<span style="position:absolute;right:2px;bottom:1px;font-size:9px;background:#111827;padding:1px 3px">'+ps.map(j=>j+1).join('/')+'</span>':'');b.onclick=()=>pick(i);board.appendChild(b)}
  renderTileReference();
- const setupPanel=document.getElementById('gameSetupPanel');if(setupPanel)setupPanel.style.display=state.sessionStarted?'none':'block';
+ const setupPanel=document.getElementById('gameSetupPanel');if(setupPanel)setupPanel.style.display=state.sessionStarted&&!setupPanelOpen?'none':'block';
  const setupMode=document.getElementById('setupDeckMode');if(setupMode&&document.activeElement!==setupMode)setupMode.value=state.setupConfig?.deckMode||'standard';
  const setupPlayers=document.getElementById('setupControllerCount'),legacyPlayers=document.getElementById('controllerCount');if(setupPlayers)setupPlayers.value=String(state.controllers||1);if(legacyPlayers)legacyPlayers.value=String(state.controllers||1);
  if(state.setupConfig?.counts){for(const [type,count] of Object.entries(state.setupConfig.counts)){const input=document.getElementById('setupCount-'+type);if(input&&document.activeElement!==input)input.value=count}}
