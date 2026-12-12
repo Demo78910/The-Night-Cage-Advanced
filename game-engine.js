@@ -4,7 +4,7 @@
 (function(root){
 'use strict';
 const SIZE=6, N=36, DIRS=[0,1,2,3], DR=[-1,0,1,0], DC=[0,1,0,-1];
-const MASKS={start:[0,1],straight:[0,2],tee:[0,1,3],cross:[0,1,2,3],gate:[0,1,2,3],key:[0],wax:[0,1,2,3],pit:[0,1,2,3]};
+const MASKS={start:[0,1],straight:[0,2],tee:[0,1,3],cross:[0,1,2,3],gate:[0,1,2,3],key:[0],wax:[0,1,2,3],keeper:[0,1,2,3],pathless:[0,1,2,3],pitfiend:[0,1,2,3],dirge:[0,1,2,3],pit:[0,1,2,3]};
 const CRUMBLING=new Set(['start','straight','key']);
 const LABELS=['เหลือง','ม่วง','แดง','ฟ้า'];
 const clone=x=>JSON.parse(JSON.stringify(x));
