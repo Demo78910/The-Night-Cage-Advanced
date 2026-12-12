@@ -14,11 +14,8 @@ function startNewGameAfterBackup(){loadDecisionPending=false;state=E.fresh(Math.
 function downloadBackup(){if(!loadBackupRaw){say('ไม่พบข้อมูลสำรองในหน่วยความจำ');return}const a=document.createElement('a');a.href='data:application/json;charset=utf-8,'+encodeURIComponent(loadBackupRaw);a.download='tnc-original-backup.json';a.click()}
 function snap(){undos.push(E.clone(state));if(undos.length>30)undos.shift()}
 function say(t){document.getElementById('message').textContent=t}
-function speakGame(text){if(!voiceEnabled||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const msg=new SpeechSynthesisUtterance(text);msg.lang='th-TH';msg.rate=0.92;msg.pitch=1;speechSynthesis.speak(msg)}catch(e){}}
-let voiceEnabled=localStorage.getItem('tnc-voice-enabled')==='true';
-function toggleGameVoice(){voiceEnabled=!voiceEnabled;localStorage.setItem('tnc-voice-enabled',String(voiceEnabled));const b=document.getElementById('voiceToggle');if(b)b.textContent=voiceEnabled?'🔊 เสียง Game Master: เปิด':'🔇 เสียง Game Master: ปิด';if(voiceEnabled)speakGame('เปิดเสียง Game Master แล้ว');else if('speechSynthesis'in window)speechSynthesis.cancel()}
 function current(){return state.turn%4}
-function askBlock(p,m){if(state.nerve[p]<=0)return false;const name='Prisoner '+(p+1)+' สี'+N[p],nerve=state.nerve[p],prompt='เหตุการณ์ Wax Eater โจมตี\\n'+name+' ถูกโจมตีจาก Wax Eater ที่ช่อง '+E.label(m)+'\\n\\n'+name+' มี Nerve '+nerve+' อัน\\n\\nกด ตกลง = ใช้ Nerve 1 อัน ลดจำนวนไพ่ที่ต้องทิ้งจาก 3 เหลือ 1 ใบ\\nกด ยกเลิก = ไม่ใช้ Nerve และต้องทิ้ง 3 ใบ\\n\\nต้องการใช้ Nerve ป้องกันหรือไม่?';say(name+' ถูก Wax Eater โจมตี · กำลังรอเลือกว่าจะใช้ Nerve หรือไม่');speakGame(name+' ถูก Wax Eater โจมตี ใช้ Nerve หนึ่งอันเพื่อลดการทิ้งจากสามใบเหลือหนึ่งใบ หรือไม่ใช้และทิ้งสามใบ');const use=confirm(prompt);const decision=name+(use?' ใช้ Nerve 1 · ทิ้ง 1 ใบ':' ไม่ใช้ Nerve · ทิ้ง 3 ใบ');state.log.unshift(decision);if(state.log.length>100)state.log.length=100;say(decision);speakGame(decision);return use}
+function askBlock(p,m){if(state.nerve[p]<=0)return false;const name='Prisoner '+(p+1)+' สี'+N[p],nerve=state.nerve[p],prompt='เหตุการณ์ Wax Eater โจมตี\\n'+name+' ถูกโจมตีจาก Wax Eater ที่ช่อง '+E.label(m)+'\\n\\n'+name+' มี Nerve '+nerve+' อัน\\n\\nกด ตกลง = ใช้ Nerve 1 อัน ลดจำนวนไพ่ที่ต้องทิ้งจาก 3 เหลือ 1 ใบ\\nกด ยกเลิก = ไม่ใช้ Nerve และต้องทิ้ง 3 ใบ\\n\\nต้องการใช้ Nerve ป้องกันหรือไม่?';say(name+' ถูก Wax Eater โจมตี · กำลังรอเลือกว่าจะใช้ Nerve หรือไม่');const use=confirm(prompt);const decision=name+(use?' ใช้ Nerve 1 · ทิ้ง 1 ใบ':' ไม่ใช้ Nerve · ทิ้ง 3 ใบ');state.log.unshift(decision);if(state.log.length>100)state.log.length=100;say(decision);return use}
 function tileSvg(t){
  const dirs=E.exits(t),type=t.type||'straight';
  const gold='#d8bd87',light='#f2dfb7',dark='#090909';
@@ -248,7 +245,7 @@ function coach(){
  document.getElementById('coachInstruction').textContent=instruction;
  document.getElementById('coachDetails').innerHTML=details;
  document.getElementById('coachStatus').textContent=state.gameStatus?'GAME OVER':state.phase==='setup'?'SETUP':state.phase==='flicker'?'FINAL FLICKERS':state.pendingScramble?'SCRAMBLE':state.pendingReplacement?'REPLACE':fall?'PIT JUMP':'TURN';
- const voiceButton=document.getElementById('voiceToggle');if(voiceButton)voiceButton.textContent=voiceEnabled?'🔊 เสียง Game Master: เปิด':'🔇 เสียง Game Master: ปิด';
+
 }
 let mobileLayoutOrganized=false;function organizeMobileLayout(){if(mobileLayoutOrganized)return;const board=document.getElementById('board');if(!board)return;const host=board.parentElement,stats=document.getElementById('stats')?.closest?.('.panel'),coach=document.getElementById('gameMasterCoach'),drawPanel=document.getElementById('manualDrawPlacementPanel');if(coach&&host?.insertBefore)host.insertBefore(coach,board);if(drawPanel&&host?.insertBefore)host.insertBefore(drawPanel,board);if(stats&&host?.insertBefore){if(board.nextSibling)host.insertBefore(stats,board.nextSibling);else host.appendChild(stats)}mobileLayoutOrganized=true}
 function render(){
