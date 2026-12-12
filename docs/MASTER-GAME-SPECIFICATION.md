@@ -175,3 +175,12 @@ The current implementation has been extended after the original handoff. The fol
 - Fuzz: zero stuck games, zero exceptions, zero invariant violations at the agreed run volume.
 - iPhone manual acceptance complete.
 - A release report lists completed, incomplete and unsupported items honestly.
+
+## Rulebook monster geometry implementation note (2020 PDF, pp.12, 16–19)
+- The engine now exposes a read-only `monsterThreat(state, index)` preview model for Wax Eater, Keeper, Pathless, Pit Fiend and Dirge. It returns attack rays / footprint / pit cells and affected Prisoner indices without mutating game state.
+- Wax Eater: connected four-direction rays; gaps and Pits stop the ray; board wraps.
+- Keeper: connected rays in three directions; the rear direction is safe. Facing is stored as `tile.facing` when supplied, otherwise `tile.rot`.
+- Pathless: full row and column across the board, including gaps; it ignores passage connectivity.
+- Pit Fiend: all four diagonal rays through spaces, bounded by the board edge; includes its own space.
+- Dirge: 3×3 footprint; edge placements report an incomplete footprint and are invalid.
+- Important limitation: this is a geometry/preview layer only. It does not yet activate Keeper/Pit Fiend/Pathless/Dirge during gameplay or apply their penalties/pit transformations. Do not mark those modes playable until the event-resolution layer and full-game tests are complete.
